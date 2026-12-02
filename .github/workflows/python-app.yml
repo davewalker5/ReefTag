@@ -12,6 +12,9 @@ permissions:
 jobs:
   pytest:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      QT_QPA_PLATFORM: offscreen
     steps:
       - uses: actions/checkout@v6
         with:
@@ -21,7 +24,7 @@ jobs:
         with:
           python-version: "3.14"
 
-      - name: Install ReefFrame and test dependencies
+      - name: Install ReefTag and test dependencies
         run: python -m pip install '.[dev]'
 
       - name: Run tests
