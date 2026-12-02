@@ -48,7 +48,9 @@ def test_workspace(application: QApplication, tmp_path: Path) -> None:
     marker_spy = QSignalSpy(window.preview.marker_clicked)
     click_spy = QSignalSpy(window.preview.clicked)
     window.preview.clicked.disconnect(window.create_identification)
-    QTest.mouseClick(window.preview, Qt.MouseButton.LeftButton, pos=QPoint(int(x + 8), int(y)))
+    QTest.mouseClick(
+        window.preview, Qt.MouseButton.LeftButton, pos=QPoint(int(x + 8), int(y))
+    )
     assert marker_spy.count() == 1
     assert click_spy.count() == 0
     QTest.mouseClick(window.preview, Qt.MouseButton.LeftButton, pos=QPoint(1, 1))
@@ -115,7 +117,9 @@ def test_dialog_workflow(
     assert window.annotations[0].species.common_name == "Butterflyfish"
     assert window.annotations[1].species.common_name == "Surgeonfish"
     assert (window.annotations[0].id, window.annotations[0].x) == (first.id, first.x)
-    monkeypatch.setattr(SpeciesDialog, "exec", lambda dialog: dialog.DialogCode.Rejected)
+    monkeypatch.setattr(
+        SpeciesDialog, "exec", lambda dialog: dialog.DialogCode.Rejected
+    )
     window.create_identification(300, 100)
     assert len(repository.identifications(path)) == 2
 
@@ -196,21 +200,27 @@ def test_preview_brightness(application: QApplication, tmp_path: Path) -> None:
     window.brightness_slider.setValue(50)
     brighter = rendered()
     assert (
-        brighter.pixelColor(sample_x, sample_y).red() > neutral.pixelColor(sample_x, sample_y).red()
+        brighter.pixelColor(sample_x, sample_y).red()
+        > neutral.pixelColor(sample_x, sample_y).red()
     )
     assert window.brightness_value.text() == "+50"
     window.brightness_slider.setValue(-50)
     darker = rendered()
     assert (
-        darker.pixelColor(sample_x, sample_y).red() < neutral.pixelColor(sample_x, sample_y).red()
+        darker.pixelColor(sample_x, sample_y).red()
+        < neutral.pixelColor(sample_x, sample_y).red()
     )
     for adjusted in (brighter, darker):
         assert adjusted.pixelColor(1, 1) == neutral.pixelColor(1, 1)
-        assert adjusted.pixelColor(marker_x, marker_y) == neutral.pixelColor(marker_x, marker_y)
+        assert adjusted.pixelColor(marker_x, marker_y) == neutral.pixelColor(
+            marker_x, marker_y
+        )
     assert window.preview.geometry_map() == mapping
     window.preview.marker_clicked.disconnect(window.edit_identification)
     marker_spy = QSignalSpy(window.preview.marker_clicked)
-    QTest.mouseClick(window.preview, Qt.MouseButton.LeftButton, pos=QPoint(marker_x, marker_y))
+    QTest.mouseClick(
+        window.preview, Qt.MouseButton.LeftButton, pos=QPoint(marker_x, marker_y)
+    )
     assert marker_spy.count() == 1
     window.refresh_folder()
     assert window.brightness_slider.value() == -50
@@ -240,7 +250,8 @@ def test_marker_click_preserves_large_integer_id(application: QApplication) -> N
     image.fill(QColor("teal"))
     identification_id = 2**40
     view.set_image(
-        image, [Identification(identification_id, 1, 200, 100, Species(1, "A", "Alpha"))]
+        image,
+        [Identification(identification_id, 1, 200, 100, Species(1, "A", "Alpha"))],
     )
     view.show()
     application.processEvents()
@@ -294,7 +305,9 @@ def test_zoom_right_drag_and_reset(application: QApplication, tmp_path: Path) ->
     assert tuple(click_spy.at(0)) == expected_source
     QTest.mousePress(view, Qt.MouseButton.RightButton, pos=centre)
     QTest.mouseMove(view, centre + QPoint(10000, 10000))
-    QTest.mouseRelease(view, Qt.MouseButton.RightButton, pos=centre + QPoint(10000, 10000))
+    QTest.mouseRelease(
+        view, Qt.MouseButton.RightButton, pos=centre + QPoint(10000, 10000)
+    )
     assert view.geometry_map().offset == (0, 0)
     window.resize(1400, 900)
     application.processEvents()
@@ -358,7 +371,9 @@ def test_last_folder_restored_on_restart(
     connection.close()
 
 
-def test_last_image_restored_on_restart(application: QApplication, tmp_path: Path) -> None:
+def test_last_image_restored_on_restart(
+    application: QApplication, tmp_path: Path
+) -> None:
     """Restore the selected row, photograph, date and annotations; tolerate its later removal."""
     from reef_tag.preferences import Preferences
 
@@ -491,7 +506,9 @@ def test_further_examination_toggle(application: QApplication, tmp_path: Path) -
     connection.close()
 
 
-def test_unknown_marker_workflow(application: QApplication, tmp_path: Path, monkeypatch) -> None:
+def test_unknown_marker_workflow(
+    application: QApplication, tmp_path: Path, monkeypatch
+) -> None:
     """Create, reload, click and resolve an unknown through the dialog workflow."""
     image = QImage(400, 200, QImage.Format.Format_RGB32)
     image.fill(QColor("teal"))
@@ -502,7 +519,9 @@ def test_unknown_marker_workflow(application: QApplication, tmp_path: Path, monk
     window = MainWindow(repository)
     window.open_folder(tmp_path)
     window.files.selectRow(0)
-    monkeypatch.setattr(SpeciesDialog, "exec", lambda self: self.mark_unknown() or self.result())
+    monkeypatch.setattr(
+        SpeciesDialog, "exec", lambda self: self.mark_unknown() or self.result()
+    )
     window.create_identification(200, 100)
     assert len(window.preview.pending) == 1
     assert window.annotations == []
@@ -515,7 +534,9 @@ def test_unknown_marker_workflow(application: QApplication, tmp_path: Path, monk
     window.preview.pending_clicked.disconnect(window.edit_pending)
     spy = QSignalSpy(window.preview.pending_clicked)
     x, y = window.preview.geometry_map().to_preview(200, 100)
-    QTest.mouseClick(window.preview, Qt.MouseButton.LeftButton, pos=QPoint(int(x), int(y)))
+    QTest.mouseClick(
+        window.preview, Qt.MouseButton.LeftButton, pos=QPoint(int(x), int(y))
+    )
     assert spy.count() == 1
 
     def identify(dialog):
@@ -565,7 +586,12 @@ def test_species_filters(
     )
     assert window.filtered_species == {repository.species()[0].id}
     assert window.catalogue.item(0, 2).icon().pixmap(20, 20).toImage() != inactive
-    assert [window.files.isRowHidden(row) for row in range(4)] == [False, False, True, True]
+    assert [window.files.isRowHidden(row) for row in range(4)] == [
+        False,
+        False,
+        True,
+        True,
+    ]
     window.files.selectRow(0)
     window.files.selectRow(1)
     assert window.current_path == tmp_path / "b.png"
@@ -576,7 +602,12 @@ def test_species_filters(
     assert not window.files.isRowHidden(2)
     window.toggle_species_filter(0, 2)
     assert window.current_path is None
-    assert [window.files.isRowHidden(row) for row in range(4)] == [True, True, False, True]
+    assert [window.files.isRowHidden(row) for row in range(4)] == [
+        True,
+        True,
+        False,
+        True,
+    ]
     window.toggle_species_filter(1, 2)
     assert not any(window.files.isRowHidden(row) for row in range(4))
     window.toggle_species_filter(0, 2)
@@ -772,7 +803,11 @@ def test_csv_menu_workflow(
     window = MainWindow(repository)
     assert window.import_action.isEnabled()
     assert not window.export_action.isEnabled()
-    assert [action.text() for action in window.menuBar().actions()] == ["File", "Edit", "Tools"]
+    assert [action.text() for action in window.menuBar().actions()] == [
+        "File",
+        "Edit",
+        "Tools",
+    ]
     window.open_folder(tmp_path)
     assert window.export_action.isEnabled()
     warnings = []
@@ -790,7 +825,9 @@ def test_csv_menu_workflow(
     window.export_data()
     assert destination.read_text() == "keep me"
     assert messages == []
-    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(destination), ""))
+    monkeypatch.setattr(
+        QFileDialog, "getSaveFileName", lambda *args: (str(destination), "")
+    )
     window.export_data()
     assert destination.read_bytes() == source.read_bytes()
     repository.delete_pending(repository.pending_identifications(image_path)[0].id)

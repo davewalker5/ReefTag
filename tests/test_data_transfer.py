@@ -98,9 +98,13 @@ def test_round_trip_and_duplicates(repository: Repository, tmp_path: Path) -> No
     )
     repository.create_pending(first, date.today(), 99, 100)
     repository.create(tmp_path / "child" / "other.png", date.today(), 1, 2, "B", "Beta")
-    repository.save_location("Reef, é", "South Ari Atoll", "Maldives", 3.88549, 72.72746)
+    repository.save_location(
+        "Reef, é", "South Ari Atoll", "Maldives", 3.88549, 72.72746
+    )
     folder = next(item for item in repository.folders() if item.path == tmp_path)
-    repository.save_folder(folder, tmp_path, folder.default_date, repository.locations()[0].id)
+    repository.save_folder(
+        folder, tmp_path, folder.default_date, repository.locations()[0].id
+    )
     records = folder_records(repository, tmp_path)
     path = tmp_path / "observations.csv"
     summary = export_csv(path, records)
@@ -148,7 +152,9 @@ def test_round_trip_and_duplicates(repository: Repository, tmp_path: Path) -> No
         destination.close()
 
 
-def test_input_duplicates_and_unknown_flag(repository: Repository, tmp_path: Path) -> None:
+def test_input_duplicates_and_unknown_flag(
+    repository: Repository, tmp_path: Path
+) -> None:
     """Skip duplicates within the file, retaining marker identity and setting examination."""
     path = tmp_path / "in.csv"
     identification = csv_row(tmp_path, changes={"Number": "7"})
@@ -202,7 +208,9 @@ def test_invalid_row_rolls_back(
 ) -> None:
     """Reject malformed rows and roll back earlier locations, folders, images and species."""
     path = tmp_path / "in.csv"
-    write_rows(path, [csv_row(tmp_path, "a.png"), csv_row(tmp_path, "b.png", {field: value})])
+    write_rows(
+        path, [csv_row(tmp_path, "a.png"), csv_row(tmp_path, "b.png", {field: value})]
+    )
     with pytest.raises(ValueError, match="CSV line 3"):
         import_csv(repository, path)
     assert repository.image_paths() == {}
@@ -247,7 +255,9 @@ def test_existing_metadata_retained(repository: Repository, tmp_path: Path) -> N
     image = tmp_path / "fish.png"
     repository.save_category("Existing")
     category = repository.categories()[0]
-    repository.create(image, date(2026, 10, 13), 1, 2, "A", "Alpha", category_id=category.id)
+    repository.create(
+        image, date(2026, 10, 13), 1, 2, "A", "Alpha", category_id=category.id
+    )
     repository.save_location("Saved", "Saved region", "Saved country", 1, 2)
     location = repository.locations()[0]
     folder = repository.folders()[0]
@@ -343,7 +353,10 @@ def test_optional_coordinates_round_trip(
 ) -> None:
     """Retain blank, zero and boundary coordinates across import and export."""
     path = tmp_path / "coordinates.csv"
-    write_rows(path, [csv_row(tmp_path, changes={"Latitude": latitude, "Longitude": longitude})])
+    write_rows(
+        path,
+        [csv_row(tmp_path, changes={"Latitude": latitude, "Longitude": longitude})],
+    )
     import_csv(repository, path)
     location = repository.locations()[0]
     assert (location.latitude, location.longitude) == expected
@@ -358,7 +371,9 @@ def test_optional_coordinates_round_trip(
     assert len(repository.locations()) == 1
 
 
-def test_named_locations_reused_without_updates(repository: Repository, tmp_path: Path) -> None:
+def test_named_locations_reused_without_updates(
+    repository: Repository, tmp_path: Path
+) -> None:
     """Reuse a location across folders by case-insensitive name and retain all saved details."""
     repository.save_location("Reef", "Saved region", "Saved country", 1, 2)
     location = repository.locations()[0]
@@ -376,7 +391,9 @@ def test_named_locations_reused_without_updates(repository: Repository, tmp_path
     assert {folder.location_id for folder in repository.folders()} == {location.id}
 
 
-def test_missing_folder_location_is_filled(repository: Repository, tmp_path: Path) -> None:
+def test_missing_folder_location_is_filled(
+    repository: Repository, tmp_path: Path
+) -> None:
     """Fill a missing assignment even on a duplicate marker without changing the saved date."""
     repository.create(tmp_path / "fish.png", date(2026, 10, 10), 1, 2, "A", "Alpha")
     path = tmp_path / "in.csv"
@@ -388,7 +405,9 @@ def test_missing_folder_location_is_filled(repository: Repository, tmp_path: Pat
     assert repository.folder_date(tmp_path) == date(2026, 10, 10)
 
 
-def test_first_folder_metadata_is_retained(repository: Repository, tmp_path: Path) -> None:
+def test_first_folder_metadata_is_retained(
+    repository: Repository, tmp_path: Path
+) -> None:
     """Repeated rows for a folder retain the first date and nonblank location assignment."""
     path = tmp_path / "in.csv"
     write_rows(
@@ -412,11 +431,16 @@ def test_first_folder_metadata_is_retained(repository: Repository, tmp_path: Pat
     assert [location.name for location in repository.locations()] == ["Reef"]
 
 
-def test_same_filename_in_different_folders(repository: Repository, tmp_path: Path) -> None:
+def test_same_filename_in_different_folders(
+    repository: Repository, tmp_path: Path
+) -> None:
     """Keep image and marker identities separate when only their folder paths differ."""
     first, second = tmp_path / "one", tmp_path / "two"
     path = tmp_path / "in.csv"
-    write_rows(path, [csv_row(first), csv_row(second, changes={"X": "3", "Date": "2026-10-14"})])
+    write_rows(
+        path,
+        [csv_row(first), csv_row(second, changes={"X": "3", "Date": "2026-10-14"})],
+    )
     summary = import_csv(repository, path)
     assert summary.images == summary.identifications == 2
     assert repository.identifications(first / "fish.png")[0].x == 1
@@ -435,7 +459,9 @@ def test_export_uses_current_shared_location_details(
     write_rows(path, [csv_row(tmp_path)])
     import_csv(repository, path)
     location = repository.locations()[0]
-    repository.save_location("Renamed", "New region", "New country", None, 0, location.id)
+    repository.save_location(
+        "Renamed", "New region", "New country", None, 0, location.id
+    )
     repository.save_folder_date(tmp_path, date(2026, 10, 15))
     record = folder_records(repository, tmp_path)[0]
     assert record.footage_date == "2026-10-15"
@@ -457,7 +483,10 @@ def test_ambiguous_location_rolls_back(repository: Repository, tmp_path: Path) -
     path = tmp_path / "in.csv"
     write_rows(
         path,
-        [csv_row(tmp_path / "one", changes={"Location": "New reef"}), csv_row(tmp_path / "two")],
+        [
+            csv_row(tmp_path / "one", changes={"Location": "New reef"}),
+            csv_row(tmp_path / "two"),
+        ],
     )
     with pytest.raises(ValueError, match="CSV line 3: Ambiguous location"):
         import_csv(repository, path)
@@ -468,7 +497,9 @@ def test_ambiguous_location_rolls_back(repository: Repository, tmp_path: Path) -
     assert repository.categories() == []
 
 
-def test_database_failure_rolls_back_geography(repository: Repository, tmp_path: Path) -> None:
+def test_database_failure_rolls_back_geography(
+    repository: Repository, tmp_path: Path
+) -> None:
     """A marker write failure rolls back locations, folders, images, categories and species."""
     repository.connection.execute("""
         CREATE TRIGGER reject_marker BEFORE INSERT ON IDENTIFICATION
@@ -485,8 +516,12 @@ def test_database_failure_rolls_back_geography(repository: Repository, tmp_path:
     assert repository.categories() == []
 
 
-@pytest.mark.parametrize("field", ["Number", "Category", "Common Name", "Scientific Name"])
-def test_unknown_fields_must_be_blank(repository: Repository, tmp_path: Path, field: str) -> None:
+@pytest.mark.parametrize(
+    "field", ["Number", "Category", "Common Name", "Scientific Name"]
+)
+def test_unknown_fields_must_be_blank(
+    repository: Repository, tmp_path: Path, field: str
+) -> None:
     """Reject species or numbered-identification data attached to an unknown marker."""
     row = unknown_row(tmp_path)
     row[COLUMNS.index(field)] = "unexpected"

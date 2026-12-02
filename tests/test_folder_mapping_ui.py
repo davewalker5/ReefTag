@@ -34,7 +34,9 @@ def repository(tmp_path: Path):
     connection.close()
 
 
-def add_image(repository: Repository, directory: Path, filename: str = "one.png") -> None:
+def add_image(
+    repository: Repository, directory: Path, filename: str = "one.png"
+) -> None:
     """Record an image independently of its filesystem availability."""
     repository.create_pending(directory / filename, DAY, 1, 2)
 
@@ -84,13 +86,17 @@ def test_table_status_counts_and_current_folder(application, repository, tmp_pat
 @pytest.mark.parametrize(
     "answer", [QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Yes]
 )
-def test_partial_mapping_confirmation(application, repository, tmp_path, monkeypatch, answer):
+def test_partial_mapping_confirmation(
+    application, repository, tmp_path, monkeypatch, answer
+):
     """Cancelled partial mappings preserve data; confirmed mappings move every image."""
     original = tmp_path / "old"
     add_image(repository, original)
     add_image(repository, original, "two.png")
     replacement = destination(tmp_path)
-    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *args: str(replacement))
+    monkeypatch.setattr(
+        QFileDialog, "getExistingDirectory", lambda *args: str(replacement)
+    )
     monkeypatch.setattr(QMessageBox, "question", lambda *args: answer)
     dialog = FolderManagementDialog(repository, current_folder=original)
     monkeypatch.setattr(FolderEditorDialog, "exec", choose_and_save)
@@ -98,14 +104,18 @@ def test_partial_mapping_confirmation(application, repository, tmp_path, monkeyp
     confirmed = answer == QMessageBox.StandardButton.Yes
     assert dialog.changed == confirmed
     expected = replacement if confirmed else original
-    assert {Path(path).parent for path in repository.image_paths().values()} == {expected}
+    assert {Path(path).parent for path in repository.image_paths().values()} == {
+        expected
+    }
     assert dialog.current_folder == expected
     assert repository.folder_date(expected) == DAY
     assert dialog.table.item(0, 5).text() == ("1" if confirmed else "2")
     dialog.close()
 
 
-@pytest.mark.parametrize("selection", ["cancel", "invalid", "zero", "collision", "success"])
+@pytest.mark.parametrize(
+    "selection", ["cancel", "invalid", "zero", "collision", "success"]
+)
 def test_mapping_outcomes(application, repository, tmp_path, monkeypatch, selection):
     """Only a validated, collision-free selection commits, preserving annotations."""
     old = tmp_path / "old"
@@ -136,12 +146,16 @@ def test_mapping_outcomes(application, repository, tmp_path, monkeypatch, select
     dialog.close()
 
 
-def test_empty_folder_move_and_date_edit(application, repository, tmp_path, monkeypatch):
+def test_empty_folder_move_and_date_edit(
+    application, repository, tmp_path, monkeypatch
+):
     """Folders with no images remain editable, and date writes persist immediately."""
     old = tmp_path / "old"
     repository.save_folder_date(old, DAY)
     replacement = destination(tmp_path, ())
-    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *args: str(replacement))
+    monkeypatch.setattr(
+        QFileDialog, "getExistingDirectory", lambda *args: str(replacement)
+    )
     dialog = FolderManagementDialog(repository)
     monkeypatch.setattr(FolderEditorDialog, "exec", choose_and_save)
     dialog.edit_cell(0, 1)
@@ -165,10 +179,16 @@ def test_empty_folder_move_and_date_edit(application, repository, tmp_path, monk
     dialog.close()
 
 
-def test_menu_and_active_default_refresh(application, repository, tmp_path, monkeypatch):
+def test_menu_and_active_default_refresh(
+    application, repository, tmp_path, monkeypatch
+):
     """Management is always enabled and date changes reach the active footage default."""
     window = MainWindow(repository)
-    tools = next(action.menu() for action in window.menuBar().actions() if action.text() == "Tools")
+    tools = next(
+        action.menu()
+        for action in window.menuBar().actions()
+        if action.text() == "Tools"
+    )
     assert [action.text() for action in tools.actions()] == [
         "Manage Categories",
         "Manage Folders",
@@ -203,12 +223,18 @@ def test_menu_and_active_default_refresh(application, repository, tmp_path, monk
 
 
 @pytest.mark.parametrize("missing", [False, True])
-def test_startup_check_and_manual_success(application, repository, tmp_path, monkeypatch, missing):
+def test_startup_check_and_manual_success(
+    application, repository, tmp_path, monkeypatch, missing
+):
     """Keep healthy startup silent and show one management window for missing folders."""
     add_image(repository, tmp_path / "gone" if missing else tmp_path)
     dialogs, messages = [], []
-    monkeypatch.setattr(FolderManagementDialog, "exec", lambda dialog: dialogs.append(dialog))
-    monkeypatch.setattr(QMessageBox, "information", lambda *args: messages.append(args[2]))
+    monkeypatch.setattr(
+        FolderManagementDialog, "exec", lambda dialog: dialogs.append(dialog)
+    )
+    monkeypatch.setattr(
+        QMessageBox, "information", lambda *args: messages.append(args[2])
+    )
     assert not check_image_paths(repository)
     assert len(dialogs) == int(missing)
     assert not messages
@@ -231,7 +257,9 @@ def test_check_database_error_is_nonfatal(application, repository, monkeypatch):
     assert errors == ["database unavailable"]
 
 
-def test_merge_preserves_destination_default_and_rejects_stale_snapshot(repository, tmp_path):
+def test_merge_preserves_destination_default_and_rejects_stale_snapshot(
+    repository, tmp_path
+):
     """Folder merges preserve existing defaults and detect intervening image changes."""
     old, new = tmp_path / "old", tmp_path / "new"
     add_image(repository, old)

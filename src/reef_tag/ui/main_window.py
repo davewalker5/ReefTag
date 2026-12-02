@@ -7,7 +7,15 @@ from datetime import date
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, Qt
-from PySide6.QtGui import QColor, QIcon, QImageReader, QPainter, QPen, QPixmap, QPolygonF
+from PySide6.QtGui import (
+    QColor,
+    QIcon,
+    QImageReader,
+    QPainter,
+    QPen,
+    QPixmap,
+    QPolygonF,
+)
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QDialog,
@@ -40,7 +48,13 @@ from reef_tag.ui.folder_mapping_dialog import (
     check_image_paths,
     pick_folder_date,
 )
-from reef_tag.ui.image_view import MAX_BRIGHTNESS, MAX_ZOOM, MIN_BRIGHTNESS, MIN_ZOOM, ImageView
+from reef_tag.ui.image_view import (
+    MAX_BRIGHTNESS,
+    MAX_ZOOM,
+    MIN_BRIGHTNESS,
+    MIN_ZOOM,
+    ImageView,
+)
 from reef_tag.ui.location_dialog import LocationsDialog
 from reef_tag.ui.species_dialog import SpeciesDialog
 from reef_tag.ui.species_search_dialog import SpeciesSearchDialog
@@ -60,11 +74,15 @@ def make_table(headers: list[str]) -> QTableWidget:
     table.verticalHeader().hide()
     table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
     if headers[0] == "Position":
-        table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        table.horizontalHeader().setSectionResizeMode(
+            0, QHeaderView.ResizeMode.ResizeToContents
+        )
+
     if headers[-1] == "Size (MiB)":
         table.horizontalHeader().setSectionResizeMode(
             len(headers) - 1, QHeaderView.ResizeMode.ResizeToContents
         )
+
     return table
 
 
@@ -81,7 +99,9 @@ def fill_table(table: QTableWidget, rows: list[list[str]]) -> None:
 class MainWindow(QMainWindow):
     """Coordinate the manual image identification workflow."""
 
-    def __init__(self, repository: Repository, preferences: Preferences | None = None) -> None:
+    def __init__(
+        self, repository: Repository, preferences: Preferences | None = None
+    ) -> None:
         """Build the two-column workspace and load the shared catalogue."""
         super().__init__()
         self.repository = repository
@@ -108,7 +128,9 @@ class MainWindow(QMainWindow):
         self.find_species_action = edit_menu.addAction("Find Species")
         self.find_species_action.triggered.connect(self.find_species)
         tools_menu = self.menuBar().addMenu("Tools")
-        tools_menu.addAction("Manage Categories").triggered.connect(self.edit_categories)
+        tools_menu.addAction("Manage Categories").triggered.connect(
+            self.edit_categories
+        )
         self.manage_folders_action = tools_menu.addAction("Manage Folders")
         self.manage_folders_action.triggered.connect(self.manage_folders)
         self.manage_locations_action = tools_menu.addAction("Manage Locations")
@@ -153,7 +175,9 @@ class MainWindow(QMainWindow):
         self.brightness_slider.setRange(MIN_BRIGHTNESS, MAX_BRIGHTNESS)
         self.brightness_slider.setValue(0)
         self.brightness_slider.setAccessibleName("Preview brightness")
-        self.brightness_slider.setToolTip("Adjust the preview only; original images are unchanged.")
+        self.brightness_slider.setToolTip(
+            "Adjust the preview only; original images are unchanged."
+        )
         brightness_label.setBuddy(self.brightness_slider)
         self.brightness_value = QLabel("0")
         self.brightness_value.setMinimumWidth(36)
@@ -169,7 +193,9 @@ class MainWindow(QMainWindow):
         self.zoom_slider.setRange(MIN_ZOOM, MAX_ZOOM)
         self.zoom_slider.setValue(MIN_ZOOM)
         self.zoom_slider.setAccessibleName("Preview zoom")
-        self.zoom_slider.setToolTip("Zoom in from the fitted view. Right-click and drag to pan.")
+        self.zoom_slider.setToolTip(
+            "Zoom in from the fitted view. Right-click and drag to pan."
+        )
         zoom_label.setBuddy(self.zoom_slider)
         self.zoom_value = QLabel("100%")
         self.zoom_slider.valueChanged.connect(self.change_zoom)
@@ -187,20 +213,31 @@ class MainWindow(QMainWindow):
         self.refresh.clicked.connect(self.refresh_folder)
         for widget in (choose, self.refresh):
             controls.addWidget(widget)
+
         workspace.addLayout(controls)
         observations = QVBoxLayout(right)
         self.files = make_table(["", "", "Filename", "Size (MiB)"])
-        self.files.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
+        self.files.horizontalHeader().setSectionResizeMode(
+            0, QHeaderView.ResizeMode.Fixed
+        )
         self.files.setColumnWidth(0, 28)
-        self.files.horizontalHeaderItem(0).setToolTip("Images with saved fish identifications")
-        self.files.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
+        self.files.horizontalHeaderItem(0).setToolTip(
+            "Images with saved fish identifications"
+        )
+        self.files.horizontalHeader().setSectionResizeMode(
+            1, QHeaderView.ResizeMode.Fixed
+        )
         self.files.setColumnWidth(1, 28)
-        self.files.horizontalHeaderItem(1).setToolTip("Click to toggle further examination")
+        self.files.horizontalHeaderItem(1).setToolTip(
+            "Click to toggle further examination"
+        )
         asterisk = QPixmap(20, 20)
         asterisk.fill(Qt.GlobalColor.transparent)
         painter = QPainter(asterisk)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(QPen(QColor("red"), 2.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        painter.setPen(
+            QPen(QColor("red"), 2.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+        )
         # Fill the icon area instead of inheriting the small asterisk glyph's font margins.
         painter.drawLine(QPointF(10, 2), QPointF(10, 18))
         painter.drawLine(QPointF(3, 6), QPointF(17, 14))
@@ -208,13 +245,17 @@ class MainWindow(QMainWindow):
         painter.end()
         self.examination_icon = QIcon(asterisk)
         self.files.cellClicked.connect(self.toggle_further_examination)
-        self.tagged_icon = self.style().standardIcon(QStyle.StandardPixmap.SP_DialogApplyButton)
+        self.tagged_icon = self.style().standardIcon(
+            QStyle.StandardPixmap.SP_DialogApplyButton
+        )
         self.files.itemSelectionChanged.connect(self.select_image)
         observations.addWidget(self.files, 1)
         self.tabs = QTabWidget()
         self.current = make_table(["Position", "Name", "Scientific Name"])
         self.catalogue = make_table(["Name", "Scientific Name", ""])
-        self.catalogue.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)
+        self.catalogue.horizontalHeader().setSectionResizeMode(
+            2, QHeaderView.ResizeMode.Fixed
+        )
         self.catalogue.setColumnWidth(2, 32)
         self.catalogue.horizontalHeaderItem(2).setToolTip(
             "Filter images by species; multiple filters match any selected species"
@@ -239,6 +280,7 @@ class MainWindow(QMainWindow):
         except sqlite3.Error as error:
             self.report_error(f"Could not load identified species: {error}")
             return
+
         dialog.exec()
 
     def check_image_paths(self) -> None:
@@ -251,6 +293,7 @@ class MainWindow(QMainWindow):
             on_folder_changed=self.open_folder,
         ):
             return
+
         if self.folder is not None and self.folder.is_dir():
             self.folder_default_date = self.repository.folder_date(self.folder)
             self.refresh_folder()
@@ -258,7 +301,9 @@ class MainWindow(QMainWindow):
             self.paths = []
             self.files.setRowCount(0)
             self.clear_image()
-            self.statusBar().showMessage("Image paths updated. Choose a folder to continue.")
+            self.statusBar().showMessage(
+                "Image paths updated. Choose a folder to continue."
+            )
 
     def manage_folders(self) -> None:
         """Manage all saved directories and refresh the current folder's default and images."""
@@ -286,7 +331,9 @@ class MainWindow(QMainWindow):
                         self.zoom_slider.setValue(preview_settings.zoom)
         except OSError as error:
             LOGGER.warning("Cannot restore the last folder: %s", error, exc_info=True)
-            self.statusBar().showMessage("Could not read preferences. Choose a folder to begin.")
+            self.statusBar().showMessage(
+                "Could not read preferences. Choose a folder to begin."
+            )
             return
 
     def open_folder(self, folder: Path) -> None:
@@ -297,10 +344,12 @@ class MainWindow(QMainWindow):
                 default_date = self.prompt_default_date(folder, date.today())
                 if default_date is None:
                     return
+
                 self.repository.save_folder_date(folder, default_date)
         except (OSError, sqlite3.Error) as error:
             self.report_error(f"Cannot save or read the folder default date: {error}")
             return
+
         self.folder_default_date = default_date
         self.export_action.setEnabled(True)
         self.folder = folder
@@ -333,10 +382,13 @@ class MainWindow(QMainWindow):
         """Save the current image and controls without making preference failures fatal."""
         if self.current_path is None:
             return
+
         try:
             self.preferences.save_last_image(
                 self.current_path,
-                PreviewSettings(self.brightness_slider.value(), self.zoom_slider.value()),
+                PreviewSettings(
+                    self.brightness_slider.value(), self.zoom_slider.value()
+                ),
             )
         except OSError as error:
             LOGGER.warning("Cannot save preview preferences: %s", error, exc_info=True)
@@ -353,7 +405,9 @@ class MainWindow(QMainWindow):
     def reload_catalogue(self) -> None:
         """Refresh the independent shared species view."""
         species = self.repository.species()
-        fill_table(self.catalogue, [[s.common_name, s.scientific_name, ""] for s in species])
+        fill_table(
+            self.catalogue, [[s.common_name, s.scientific_name, ""] for s in species]
+        )
         for row, item in enumerate(species):
             cell = self.catalogue.item(row, 2)
             cell.setData(Qt.ItemDataRole.UserRole, item.id)
@@ -371,6 +425,7 @@ class MainWindow(QMainWindow):
         """Export saved observations for the active folder after choosing a destination."""
         if self.folder is None:
             return
+
         try:
             records = folder_records(self.repository, self.folder)
             if not records:
@@ -378,6 +433,7 @@ class MainWindow(QMainWindow):
                     self, "Export", "No identifications or unknown markers to export."
                 )
                 return
+
             filename, _ = QFileDialog.getSaveFileName(
                 self,
                 "Export observations",
@@ -386,29 +442,39 @@ class MainWindow(QMainWindow):
             )
             if not filename:
                 return
+
             summary = export_csv(Path(filename), records)
         except (OSError, sqlite3.Error, csv.Error, UnicodeError) as error:
             self.report_error(f"Cannot export observations: {error}")
             return
+
         QMessageBox.information(self, "Export complete", summary.description())
 
     def import_data(self) -> None:
         """Import a CSV and refresh the catalogue, folder indicators and current markers."""
         filename, _ = QFileDialog.getOpenFileName(
-            self, "Import observations", str(self.folder or Path.home()), "CSV files (*.csv)"
+            self,
+            "Import observations",
+            str(self.folder or Path.home()),
+            "CSV files (*.csv)",
         )
         if not filename:
             return
+
         try:
             summary = import_csv(self.repository, Path(filename))
         except (OSError, ValueError, sqlite3.Error, csv.Error, UnicodeError) as error:
             self.report_error(f"Cannot import observations: {error}")
             return
+
         try:
             self.reload_catalogue()
             self.refresh_folder()
         except sqlite3.Error as error:
-            self.report_error(f"Import completed, but the display could not be refreshed: {error}")
+            self.report_error(
+                f"Import completed, but the display could not be refreshed: {error}"
+            )
+
         QMessageBox.information(self, "Import complete", summary.description())
 
     def manage_locations(self) -> None:
@@ -426,8 +492,11 @@ class MainWindow(QMainWindow):
         """Edit a catalogue entry and refresh all displayed observation names."""
         if column == 2:
             return
+
         species_id = self.catalogue.item(row, 2).data(Qt.ItemDataRole.UserRole)
-        species = next(item for item in self.repository.species() if item.id == species_id)
+        species = next(
+            item for item in self.repository.species() if item.id == species_id
+        )
         if (
             SpeciesMaintenanceDialog(self.repository, species, self).exec()
             == QDialog.DialogCode.Accepted
@@ -473,11 +542,13 @@ class MainWindow(QMainWindow):
         """
         if column != 2 or not 0 <= row < self.catalogue.rowCount():
             return
+
         species_id = self.catalogue.item(row, column).data(Qt.ItemDataRole.UserRole)
         if species_id in self.filtered_species:
             self.filtered_species.remove(species_id)
         else:
             self.filtered_species.add(species_id)
+
         try:
             self.apply_species_filters()
             self.reload_catalogue()
@@ -486,18 +557,26 @@ class MainWindow(QMainWindow):
 
     def apply_species_filters(self) -> None:
         """Show images matching any active species, retaining a visible selected image."""
-        species_images = self.repository.species_image_names() if self.filtered_species else {}
-        matching = set().union(*(species_images.get(key, set()) for key in self.filtered_species))
+        species_images = (
+            self.repository.species_image_names() if self.filtered_species else {}
+        )
+        matching = set().union(
+            *(species_images.get(key, set()) for key in self.filtered_species)
+        )
         self.files.blockSignals(True)
         for row, path in enumerate(self.paths):
-            hidden = bool(self.filtered_species) and image_identity(path) not in matching
+            hidden = (
+                bool(self.filtered_species) and image_identity(path) not in matching
+            )
             self.files.setRowHidden(row, hidden)
+
         if self.current_path in self.paths:
             row = self.paths.index(self.current_path)
             if self.files.isRowHidden(row):
                 self.files.clearSelection()
                 self.files.setCurrentItem(None)
                 self.clear_image()
+
         self.files.blockSignals(False)
 
     def choose_folder(self) -> None:
@@ -509,6 +588,7 @@ class MainWindow(QMainWindow):
             self.open_folder(Path(folder))
             if self.folder != Path(folder):
                 return
+
             try:
                 self.preferences.save_last_folder(Path(folder))
             except OSError as error:
@@ -521,6 +601,7 @@ class MainWindow(QMainWindow):
         """Rescan the selected directory and reload any surviving selected image."""
         if self.folder is None:
             return
+
         try:
             discovered = discover_images(self.folder)
             tagged_counts = self.repository.tagged_image_counts()
@@ -528,16 +609,23 @@ class MainWindow(QMainWindow):
         except (OSError, sqlite3.Error) as error:
             self.report_error(f"Cannot refresh the folder: {error}")
             return
+
         previous = self.current_path
         previous_settings = PreviewSettings(
             self.brightness_slider.value(), self.zoom_slider.value()
         )
         self.files.blockSignals(True)
         self.paths = [path for path, _ in discovered]
-        fill_table(self.files, [["", "", path.name, f"{size:.1f}"] for path, size in discovered])
+        fill_table(
+            self.files,
+            [["", "", path.name, f"{size:.1f}"] for path, size in discovered],
+        )
         self.update_file_indicators(tagged_counts)
         for row, path in enumerate(self.paths):
-            self.update_examination_indicator(row, image_identity(path) in examination_images)
+            self.update_examination_indicator(
+                row, image_identity(path) in examination_images
+            )
+
         self.files.clearSelection()
         self.files.blockSignals(False)
         self.clear_image()
@@ -546,6 +634,7 @@ class MainWindow(QMainWindow):
             if self.current_path == previous:
                 self.brightness_slider.setValue(previous_settings.brightness)
                 self.zoom_slider.setValue(previous_settings.zoom)
+
         self.apply_species_filters()
         self.statusBar().showMessage(
             f"{len(self.paths)} images found."
@@ -570,6 +659,7 @@ class MainWindow(QMainWindow):
         """Persist a clicked image's flag before changing its visible indicator."""
         if column != 1 or not 0 <= row < len(self.paths):
             return
+
         path = self.paths[row]
         enabled = not self.files.item(row, 1).data(Qt.ItemDataRole.UserRole)
         footage_date = self.folder_default_date or date.today()
@@ -581,6 +671,7 @@ class MainWindow(QMainWindow):
         except sqlite3.Error as error:
             self.report_error(f"Cannot save the further examination flag: {error}")
             return
+
         self.update_examination_indicator(row, enabled)
 
     def update_file_indicators(self, tagged_counts: dict[str, int]) -> None:
@@ -589,7 +680,9 @@ class MainWindow(QMainWindow):
             count = tagged_counts.get(image_identity(path), 0)
             item = self.files.item(row, 0)
             item.setIcon(self.tagged_icon if count else QIcon())
-            description = f"{count} saved fish identification{'s' if count != 1 else ''}"
+            description = (
+                f"{count} saved fish identification{'s' if count != 1 else ''}"
+            )
             item.setToolTip(description)
             item.setData(Qt.ItemDataRole.AccessibleTextRole, description)
 
@@ -610,6 +703,7 @@ class MainWindow(QMainWindow):
         self.reset_preview()
         if row < 0 or row >= len(self.paths):
             return
+
         path = self.paths[row]
         try:
             reader = QImageReader(str(path))
@@ -618,6 +712,7 @@ class MainWindow(QMainWindow):
             image = reader.read()
             if image.isNull():
                 raise ValueError(reader.errorString())
+
             annotations = self.repository.identifications(path)
             self.pending = self.repository.pending_identifications(path)
             self.current_path = path
@@ -631,6 +726,7 @@ class MainWindow(QMainWindow):
             self.clear_image()
             self.report_error(f"Cannot load {path.name}: {error}")
             return
+
         self.save_preview_preferences()
 
     def populate_current(self) -> None:
@@ -657,13 +753,17 @@ class MainWindow(QMainWindow):
 
     def edit_identification(self, identification_id: int) -> None:
         """Open an existing marker while retaining its number and coordinates."""
-        annotation = next((a for a in self.annotations if a.id == identification_id), None)
+        annotation = next(
+            (a for a in self.annotations if a.id == identification_id), None
+        )
         if annotation:
             self.identification_dialog(annotation, annotation.x, annotation.y)
 
     def edit_pending(self, pending_id: int) -> None:
         """Open an unknown marker without confusing its ID with identified observations."""
-        annotation = next((item for item in self.pending if item.id == pending_id), None)
+        annotation = next(
+            (item for item in self.pending if item.id == pending_id), None
+        )
         if annotation:
             self.identification_dialog(annotation, annotation.x, annotation.y)
 
@@ -673,12 +773,17 @@ class MainWindow(QMainWindow):
         """Commit accepted changes and refresh views; cancellation performs no writes."""
         if self.current_path is None:
             return
+
         try:
             dialog = SpeciesDialog(
-                self.repository.species(), annotation, self, self.repository.categories()
+                self.repository.species(),
+                annotation,
+                self,
+                self.repository.categories(),
             )
             if dialog.exec() != QDialog.DialogCode.Accepted:
                 return
+
             footage_date = self.folder_default_date or date.today()
             if isinstance(annotation, PendingIdentification):
                 if dialog.deleted:
@@ -710,6 +815,7 @@ class MainWindow(QMainWindow):
                     *dialog.names(),
                     category_id=dialog.category_id(),
                 )
+
             self.pending = self.repository.pending_identifications(self.current_path)
             self.annotations = self.repository.identifications(self.current_path)
             self.populate_current()
@@ -717,10 +823,15 @@ class MainWindow(QMainWindow):
             self.update_file_indicators(self.repository.tagged_image_counts())
             examination_images = self.repository.further_examination_images()
             for row, path in enumerate(self.paths):
-                self.update_examination_indicator(row, image_identity(path) in examination_images)
+                self.update_examination_indicator(
+                    row, image_identity(path) in examination_images
+                )
+
             self.apply_species_filters()
             self.statusBar().showMessage(
-                "Identification saved." if not dialog.deleted else "Identification deleted."
+                "Identification saved."
+                if not dialog.deleted
+                else "Identification deleted."
             )
         except (ValueError, sqlite3.Error) as error:
             self.report_error(f"Cannot save the identification: {error}")

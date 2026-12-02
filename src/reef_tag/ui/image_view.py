@@ -1,7 +1,15 @@
 """Read-only image preview and screen-space marker interaction."""
 
 from PySide6.QtCore import QPointF, QRect, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPaintEvent, QPen, QPixmap, QResizeEvent
+from PySide6.QtGui import (
+    QColor,
+    QMouseEvent,
+    QPainter,
+    QPaintEvent,
+    QPen,
+    QPixmap,
+    QResizeEvent,
+)
 from PySide6.QtWidgets import QScrollBar, QWidget
 
 from reef_tag.image_geometry import ImageGeometry
@@ -69,6 +77,7 @@ class ImageView(QWidget):
         mapping = self.geometry_map()
         if mapping:
             self.pan_x, self.pan_y = mapping.bounded_pan
+
         for bar, extent, viewport, pan in (
             (
                 self.horizontal_scrollbar,
@@ -95,6 +104,7 @@ class ImageView(QWidget):
         mapping = self.geometry_map()
         if mapping is None:
             return
+
         self.pan_x = (
             max(0, self.pixmap.width() * mapping.scale - mapping.viewport_width) / 2
             - self.horizontal_scrollbar.value()
@@ -128,6 +138,7 @@ class ImageView(QWidget):
         """Zoom from the fitted view up to 4×, preserving the current viewing centre."""
         if not MIN_ZOOM <= percentage <= MAX_ZOOM:
             raise ValueError("Zoom must be between 100 and 400 percent.")
+
         mapping = self.geometry_map()
         pan_x, pan_y = mapping.bounded_pan if mapping else (0.0, 0.0)
         ratio = percentage / 100 / self.zoom
@@ -150,6 +161,7 @@ class ImageView(QWidget):
         """
         if not MIN_BRIGHTNESS <= value <= MAX_BRIGHTNESS:
             raise ValueError("Brightness must be between -100 and 100.")
+
         self.brightness = value
         self.update()
 
@@ -157,6 +169,7 @@ class ImageView(QWidget):
         """Return current mapping, or None when the preview is empty."""
         if self.pixmap.isNull() or self.width() <= 0 or self.height() <= 0:
             return None
+
         return ImageGeometry(
             self.pixmap.width(),
             self.pixmap.height(),
@@ -175,12 +188,18 @@ class ImageView(QWidget):
         mapping = self.geometry_map()
         if mapping is None:
             painter.setPen(QColor("#b9d7db"))
-            painter.drawText(self._preview_rect(), Qt.AlignmentFlag.AlignCenter, self.empty_message)
+            painter.drawText(
+                self._preview_rect(), Qt.AlignmentFlag.AlignCenter, self.empty_message
+            )
             return
+
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         left, top = mapping.offset
         image_rect = QRectF(
-            left, top, self.pixmap.width() * mapping.scale, self.pixmap.height() * mapping.scale
+            left,
+            top,
+            self.pixmap.width() * mapping.scale,
+            self.pixmap.height() * mapping.scale,
         )
         painter.drawPixmap(
             image_rect,
@@ -193,6 +212,7 @@ class ImageView(QWidget):
             shade = QColor("white" if self.brightness > 0 else "black")
             shade.setAlphaF(abs(self.brightness) / MAX_BRIGHTNESS)
             painter.fillRect(image_rect, shade)
+
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         font = painter.font()
         font.setBold(True)
@@ -200,8 +220,11 @@ class ImageView(QWidget):
         painter.setFont(font)
         for annotation in self.annotations:
             x, y = mapping.to_preview(annotation.x, annotation.y)
-            if not (0 <= x < mapping.viewport_width and 0 <= y < mapping.viewport_height):
+            if not (
+                0 <= x < mapping.viewport_width and 0 <= y < mapping.viewport_height
+            ):
                 continue
+
             painter.setPen(QPen(QColor("#16242a"), 3))
             painter.setBrush(QColor("#ffe34d"))
             painter.drawEllipse(QPointF(x, y), 5, 5)
@@ -212,18 +235,26 @@ class ImageView(QWidget):
             # Offset shadows keep numerals visible over both sand and dark reef.
             for dx, dy in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
                 painter.drawText(QPointF(label_x + dx, label_y + dy), text)
+
             painter.setPen(QColor("#ffe34d"))
             painter.drawText(QPointF(label_x, label_y), text)
 
         for annotation in self.pending:
             x, y = mapping.to_preview(annotation.x, annotation.y)
-            if not (0 <= x < mapping.viewport_width and 0 <= y < mapping.viewport_height):
+            if not (
+                0 <= x < mapping.viewport_width and 0 <= y < mapping.viewport_height
+            ):
                 continue
             # Centre the glyph on its saved point, matching the marker hit target.
-            rect = QRectF(x - HIT_RADIUS, y - HIT_RADIUS, HIT_RADIUS * 2, HIT_RADIUS * 2)
+            rect = QRectF(
+                x - HIT_RADIUS, y - HIT_RADIUS, HIT_RADIUS * 2, HIT_RADIUS * 2
+            )
             painter.setPen(QColor("black"))
             for dx, dy in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
-                painter.drawText(rect.translated(dx, dy), Qt.AlignmentFlag.AlignCenter, "?")
+                painter.drawText(
+                    rect.translated(dx, dy), Qt.AlignmentFlag.AlignCenter, "?"
+                )
+
             painter.setPen(QColor("red"))
             painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, "?")
 
@@ -232,42 +263,51 @@ class ImageView(QWidget):
         mapping = self.geometry_map()
         if mapping is None:
             return
+
         x, y = event.position().x(), event.position().y()
         source = mapping.to_source(x, y)
         if source is None:
             return
+
         if event.button() == Qt.MouseButton.RightButton and self.zoom > 1:
             self._drag_position = event.position()
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
             event.accept()
             return
+
         if event.button() != Qt.MouseButton.LeftButton:
             return
+
         candidates = []
         for annotation in self.annotations:
             px, py = mapping.to_preview(annotation.x, annotation.y)
             distance = (px - x) ** 2 + (py - y) ** 2
             if distance <= HIT_RADIUS**2:
                 candidates.append((distance, 0, annotation.id))
+
         for annotation in self.pending:
             px, py = mapping.to_preview(annotation.x, annotation.y)
             distance = (px - x) ** 2 + (py - y) ** 2
             if distance <= HIT_RADIUS**2:
                 candidates.append((distance, 1, annotation.id))
+
         if candidates:
             _, pending, marker_id = min(candidates)
             signal = self.pending_clicked if pending else self.marker_clicked
             signal.emit(marker_id)
             return
+
         self.clicked.emit(*source)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         """Pan during a right-button drag, clamping at each image edge."""
         if self._drag_position is None:
             return
+
         mapping = self.geometry_map()
         if mapping is None:
             return
+
         delta = event.position() - self._drag_position
         pan_x, pan_y = mapping.bounded_pan
         self.pan_x, self.pan_y = pan_x + delta.x(), pan_y + delta.y()
@@ -282,6 +322,8 @@ class ImageView(QWidget):
         if event.button() == Qt.MouseButton.RightButton:
             self._drag_position = None
             self.setCursor(
-                Qt.CursorShape.OpenHandCursor if self.zoom > 1 else Qt.CursorShape.ArrowCursor
+                Qt.CursorShape.OpenHandCursor
+                if self.zoom > 1
+                else Qt.CursorShape.ArrowCursor
             )
             event.accept()

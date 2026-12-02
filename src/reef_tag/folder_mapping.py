@@ -48,6 +48,7 @@ def discover_missing_folders(repository: Repository) -> FolderCheck:
         if not isinstance(name, str) or not name.strip() or "\0" in name:
             issues.append(f"Image {image_id} has an empty or invalid image path.")
             continue
+
         path = Path(name)
         if (
             not path.is_absolute()
@@ -58,6 +59,7 @@ def discover_missing_folders(repository: Repository) -> FolderCheck:
         ):
             issues.append(f"Image {image_id} has no valid full image path: {name}")
             continue
+
         folders.setdefault(path.parent, {})[image_id] = name
 
     candidates: list[FolderCandidate] = []
@@ -70,12 +72,16 @@ def discover_missing_folders(repository: Repository) -> FolderCheck:
         except OSError as error:
             issues.append(f"Cannot check folder {directory}: {error}")
             continue
+
         if not exists:
             candidates.append(FolderCandidate(directory, images))
+
     return FolderCheck(tuple(candidates), tuple(issues))
 
 
-def validate_replacement(candidate: FolderCandidate, selection: str) -> ReplacementFolder:
+def validate_replacement(
+    candidate: FolderCandidate, selection: str
+) -> ReplacementFolder:
     """Check a replacement directory and its directly contained expected filenames.
 
     :param candidate: Missing folder and image records to be mapped.
@@ -86,12 +92,14 @@ def validate_replacement(candidate: FolderCandidate, selection: str) -> Replacem
     """
     if not selection.strip() or "\0" in selection:
         raise ValueError("Select an existing replacement folder.")
+
     directory = Path(selection).expanduser().resolve(strict=True)
     if not stat.S_ISDIR(directory.stat().st_mode):
         raise ValueError(f"The selected path is not a folder: {directory}")
     # Opening the directory checks listing access without searching its contents.
     with os.scandir(directory):
         pass
+
     changes: list[ImagePathChange] = []
     matched = 0
     for image_id, original in candidate.images.items():
@@ -100,9 +108,15 @@ def validate_replacement(candidate: FolderCandidate, selection: str) -> Replacem
             present = stat.S_ISREG(replacement.stat().st_mode)
         except FileNotFoundError, NotADirectoryError:
             present = False
+
         if present:
             matched += 1
+
         changes.append(ImagePathChange(image_id, original, str(replacement)))
+
     if not matched:
-        raise ValueError(f"No expected images were found in the selected folder:\n{directory}")
+        raise ValueError(
+            f"No expected images were found in the selected folder:\n{directory}"
+        )
+
     return ReplacementFolder(directory, matched, len(candidate.images), tuple(changes))

@@ -11,7 +11,11 @@ def database_path() -> Path:
         raise ValueError(
             "Set REEFTAG_DB_PATH to an absolute SQLite file path before starting ReefTag."
         )
+
     path = Path(value)
     if not path.parent.is_dir() or path.is_dir():
-        raise ValueError("REEFTAG_DB_PATH must name a file in an existing writable directory.")
+        raise ValueError(
+            "REEFTAG_DB_PATH must name a file in an existing writable directory."
+        )
+
     return path

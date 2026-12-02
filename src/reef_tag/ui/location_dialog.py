@@ -27,7 +27,10 @@ class LocationEditorDialog(QDialog):
     """Edit a location, saving only when OK passes validation."""
 
     def __init__(
-        self, repository: Repository, location: Location | None, parent: QWidget | None = None
+        self,
+        repository: Repository,
+        location: Location | None,
+        parent: QWidget | None = None,
     ) -> None:
         """Build the form with existing values or blank fields for a new location."""
         super().__init__(parent)
@@ -47,7 +50,9 @@ class LocationEditorDialog(QDialog):
             str(location.latitude) if location and location.latitude is not None else ""
         )
         self.longitude = QLineEdit(
-            str(location.longitude) if location and location.longitude is not None else ""
+            str(location.longitude)
+            if location and location.longitude is not None
+            else ""
         )
         for label, field in (
             ("Name", self.name),
@@ -57,6 +62,7 @@ class LocationEditorDialog(QDialog):
             ("Longitude", self.longitude),
         ):
             form.addRow(label, field)
+
         layout.addLayout(form)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
@@ -71,6 +77,7 @@ class LocationEditorDialog(QDialog):
         value = field.text().strip()
         if not value:
             return None
+
         try:
             return float(value)
         except ValueError as error:
@@ -90,6 +97,7 @@ class LocationEditorDialog(QDialog):
         except (ValueError, sqlite3.Error) as error:
             QMessageBox.warning(self, "Cannot save location", str(error))
             return
+
         super().accept()
 
 
@@ -104,12 +112,16 @@ class LocationsDialog(QDialog):
         self.resize(900, 400)
         layout = QVBoxLayout(self)
         self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(["Name", "Region", "Country", "Latitude", "Longitude"])
+        self.table.setHorizontalHeaderLabels(
+            ["Name", "Region", "Country", "Latitude", "Longitude"]
+        )
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setAlternatingRowColors(True)
         self.table.verticalHeader().hide()
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.Stretch
+        )
         self.table.cellDoubleClicked.connect(self.edit_location)
         layout.addWidget(self.table)
         actions = QHBoxLayout()

@@ -24,7 +24,13 @@ from PySide6.QtWidgets import (
 
 from reef_tag.models import SpeciesImage
 from reef_tag.repositories import Repository
-from reef_tag.ui.image_view import MAX_BRIGHTNESS, MAX_ZOOM, MIN_BRIGHTNESS, MIN_ZOOM, ImageView
+from reef_tag.ui.image_view import (
+    MAX_BRIGHTNESS,
+    MAX_ZOOM,
+    MIN_BRIGHTNESS,
+    MIN_ZOOM,
+    ImageView,
+)
 
 
 class SpeciesSearchDialog(QDialog):
@@ -43,7 +49,10 @@ class SpeciesSearchDialog(QDialog):
         self.selector.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
         self.selector.addItem("Select a species…", None)
         for species in repository.identified_species():
-            self.selector.addItem(f"{species.common_name} — {species.scientific_name}", species.id)
+            self.selector.addItem(
+                f"{species.common_name} — {species.scientific_name}", species.id
+            )
+
         completer = self.selector.completer()
         completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
         completer.setFilterMode(Qt.MatchFlag.MatchContains)
@@ -60,7 +69,9 @@ class SpeciesSearchDialog(QDialog):
         self.results = QTableWidget(0, 3)
         self.results.setHorizontalHeaderLabels(["Image", "Date", "Count"])
         self.results.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.results.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.results.setSelectionBehavior(
+            QAbstractItemView.SelectionBehavior.SelectRows
+        )
         self.results.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.results.setAlternatingRowColors(True)
         self.results.verticalHeader().hide()
@@ -68,6 +79,7 @@ class SpeciesSearchDialog(QDialog):
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         for column in (1, 2):
             header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
+
         header.setSortIndicator(1, Qt.SortOrder.AscendingOrder)
         self.results.setSortingEnabled(True)
         splitter.addWidget(self.results)
@@ -108,11 +120,13 @@ class SpeciesSearchDialog(QDialog):
         if species_id is None:
             self.summary.setText("Select a species to find images.")
             return
+
         try:
             images = self.repository.images_for_species(species_id)
         except sqlite3.Error as error:
             self.summary.setText(f"Could not search images: {error}")
             return
+
         self.results.setSortingEnabled(False)
         self.results.setRowCount(len(images))
         for row, image in enumerate(images):
@@ -124,6 +138,7 @@ class SpeciesSearchDialog(QDialog):
             count = QTableWidgetItem()
             count.setData(Qt.ItemDataRole.DisplayRole, image.count)
             self.results.setItem(row, 2, count)
+
         self.results.setSortingEnabled(True)
         self.summary.setText(
             f"{len(images)} image{'s' if len(images) != 1 else ''} found"
@@ -134,7 +149,11 @@ class SpeciesSearchDialog(QDialog):
     def selected_image(self) -> SpeciesImage | None:
         """Return the selected stored record, independent of table sorting."""
         rows = self.results.selectionModel().selectedRows()
-        return self.results.item(rows[0].row(), 0).data(Qt.ItemDataRole.UserRole) if rows else None
+        return (
+            self.results.item(rows[0].row(), 0).data(Qt.ItemDataRole.UserRole)
+            if rows
+            else None
+        )
 
     def clear_preview(self) -> None:
         """Remove stale markers and image content after selection changes."""
@@ -148,10 +167,12 @@ class SpeciesSearchDialog(QDialog):
         image = self.selected_image()
         if image is None:
             return
+
         pixmap = QPixmap(image.path)
         if pixmap.isNull():
             self.preview_status.setText(f"Image missing or unreadable: {image.path}")
             return
+
         try:
             annotations = [
                 annotation
@@ -161,6 +182,7 @@ class SpeciesSearchDialog(QDialog):
         except sqlite3.Error as error:
             self.preview_status.setText(f"Could not load identifications: {error}")
             return
+
         self.preview.set_image(pixmap, annotations)
         self.preview_status.setText(image.path)
 
@@ -168,7 +190,9 @@ class SpeciesSearchDialog(QDialog):
         """Open the original source in its registered viewer without losing search state."""
         image = self.results.item(row, 0).data(Qt.ItemDataRole.UserRole)
         if not Path(image.path).is_file():
-            QMessageBox.warning(self, "Image unavailable", f"Image file not found: {image.path}")
+            QMessageBox.warning(
+                self, "Image unavailable", f"Image file not found: {image.path}"
+            )
         elif not QDesktopServices.openUrl(QUrl.fromLocalFile(image.path)):
             QMessageBox.warning(
                 self, "Image unavailable", "Could not open the native image viewer."

@@ -42,7 +42,9 @@ def test_category_validation_and_usage(repository: Repository, tmp_path: Path) -
     repository.save_category("Fishes", category.id)
     repository.update_species(species.id, "B", "Beta", None)
     assert repository.categories()[0].species_count == 0
-    assert repository.identifications(tmp_path / "fish.png")[0].species.common_name == "B"
+    assert (
+        repository.identifications(tmp_path / "fish.png")[0].species.common_name == "B"
+    )
     repository.delete_category(category.id)
     assert repository.categories() == []
 
@@ -68,7 +70,9 @@ def test_category_dialogs(
     repository.save_category("Fish")
     repository.save_category("Unused")
     fish, unused = repository.categories()
-    repository.create(tmp_path / "fish.png", date.today(), 1, 2, "A", "Alpha", category_id=fish.id)
+    repository.create(
+        tmp_path / "fish.png", date.today(), 1, 2, "A", "Alpha", category_id=fish.id
+    )
     species = repository.species()[0]
     dialog = SpeciesDialog([species], None, parent, repository.categories())
     dialog.selector.setCurrentIndex(1)
@@ -82,17 +86,23 @@ def test_category_dialogs(
     assert repository.species()[0].category_id is None
     assert repository.species()[0].common_name == "Renamed"
     categories = CategoriesDialog(repository, parent)
-    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.No)
+    monkeypatch.setattr(
+        QMessageBox, "question", lambda *args: QMessageBox.StandardButton.No
+    )
     categories.delete_category(unused.id)
     assert len(repository.categories()) == 2
-    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr(
+        QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Yes
+    )
     categories.delete_category(unused.id)
     assert len(repository.categories()) == 1
     application.processEvents()
     parent.close()
 
 
-def test_category_upgrade_preserves_data(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_category_upgrade_preserves_data(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Upgrade a populated pre-category database with nullable associations."""
     import shutil
 
@@ -116,7 +126,9 @@ def test_category_upgrade_preserves_data(tmp_path: Path, monkeypatch: pytest.Mon
     connection.close()
     monkeypatch.setattr(db, "MIGRATIONS_PATH", migrations)
     connection = db.connect(path)
-    assert tuple(connection.execute("SELECT * FROM IDENTIFICATION").fetchone()) == original
+    assert (
+        tuple(connection.execute("SELECT * FROM IDENTIFICATION").fetchone()) == original
+    )
     assert Repository(connection).species()[0].category_id is None
     assert Repository(connection).categories() == []
     connection.close()

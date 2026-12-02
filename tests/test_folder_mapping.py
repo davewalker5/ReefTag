@@ -42,7 +42,10 @@ def test_discovery_groups_and_sorts_only_missing_directories(
 
     monkeypatch.setattr(Path, "stat", directory_stat)
     result = discover_missing_folders(repository)
-    assert [item.directory for item in result.candidates] == [tmp_path / "a", tmp_path / "z"]
+    assert [item.directory for item in result.candidates] == [
+        tmp_path / "a",
+        tmp_path / "z",
+    ]
     assert [len(item.images) for item in result.candidates] == [2, 1]
     assert len(checked) == 3
     assert result.issues == ()
@@ -115,7 +118,9 @@ def test_complete_mapping_preserves_metadata_and_exact_parent(
     replacement = validate_replacement(candidate, str(destination))
     assert (replacement.matched, replacement.total) == (2, 2)
     assert all(
-        str(original) in path for path in repository.image_paths().values() if "dive010" not in path
+        str(original) in path
+        for path in repository.image_paths().values()
+        if "dive010" not in path
     )
     repository.update_image_paths(replacement.changes)
     assert [
@@ -131,14 +136,18 @@ def test_complete_mapping_preserves_metadata_and_exact_parent(
     assert repository.connection.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
-def test_partial_mapping_proposes_all_records(repository: Repository, tmp_path: Path) -> None:
+def test_partial_mapping_proposes_all_records(
+    repository: Repository, tmp_path: Path
+) -> None:
     """Confirmation must relocate every path, including expected files still missing."""
     original, destination = tmp_path / "old", tmp_path / "new"
     destination.mkdir()
     for name in ("one.png", "two.png", "three.png"):
         repository.create(original / name, DAY, 1, 2, "A", "Alpha")
     (destination / "one.png").touch()
-    (destination / "two.png").mkdir()  # A directory with the expected name is not an image.
+    (
+        destination / "two.png"
+    ).mkdir()  # A directory with the expected name is not an image.
     nested = destination / "nested"
     nested.mkdir()
     (nested / "three.png").touch()  # No recursive search.
@@ -147,11 +156,15 @@ def test_partial_mapping_proposes_all_records(repository: Repository, tmp_path: 
     assert (replacement.matched, replacement.total) == (1, 3)
     assert len(replacement.changes) == 3
     repository.update_image_paths(replacement.changes)
-    assert {Path(name).parent for name in repository.image_paths().values()} == {destination}
+    assert {Path(name).parent for name in repository.image_paths().values()} == {
+        destination
+    }
 
 
 @pytest.mark.parametrize("kind", ["empty", "nul", "missing", "file", "no_match"])
-def test_invalid_replacement_is_rejected(repository: Repository, tmp_path: Path, kind: str) -> None:
+def test_invalid_replacement_is_rejected(
+    repository: Repository, tmp_path: Path, kind: str
+) -> None:
     """Invalid destinations never write paths, including folders without direct matches."""
     repository.create(tmp_path / "old" / "one.png", DAY, 1, 2, "A", "Alpha")
     candidate = discover_missing_folders(repository).candidates[0]
@@ -212,7 +225,10 @@ def test_mapping_failure_rolls_back_entire_directory(
     )
     if failure == "stale":
         change = changes[1]
-        changes = (changes[0], ImagePathChange(change.image_id, "stale", change.replacement))
+        changes = (
+            changes[0],
+            ImagePathChange(change.image_id, "stale", change.replacement),
+        )
     with pytest.raises((sqlite3.Error, ValueError)):
         repository.update_image_paths(changes)
     assert repository.image_paths() == before

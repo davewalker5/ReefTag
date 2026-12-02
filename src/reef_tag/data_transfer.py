@@ -105,7 +105,9 @@ def export_csv(path: Path, records: list[TransferRecord]) -> TransferSummary:
     :return: Counts written to the CSV.
     :raises OSError: If the destination cannot be written.
     """
-    summary = TransferSummary(images=len({(record.folder, record.image) for record in records}))
+    summary = TransferSummary(
+        images=len({(record.folder, record.image) for record in records})
+    )
     with path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow(COLUMNS)
@@ -134,6 +136,7 @@ def export_csv(path: Path, records: list[TransferRecord]) -> TransferSummary:
                 summary.identifications += 1
             else:
                 summary.unknowns += 1
+
     return summary
 
 
@@ -148,12 +151,15 @@ def _parse_coordinate(value: str, label: str, limit: int) -> float | None:
     """
     if not value.strip():
         return None
+
     try:
         coordinate = float(value)
     except ValueError as error:
         raise ValueError(f"{label} must be a number in decimal degrees.") from error
+
     if not math.isfinite(coordinate) or not -limit <= coordinate <= limit:
         raise ValueError(f"{label} must be between {-limit} and {limit} degrees.")
+
     return coordinate
 
 
@@ -161,6 +167,7 @@ def _parse_record(values: list[str]) -> TransferRecord:
     """Validate one CSV row, raising ValueError for invalid fields."""
     if len(values) != len(COLUMNS):
         raise ValueError(f"Expected {len(COLUMNS)} columns.")
+
     (
         day,
         folder,
@@ -181,10 +188,17 @@ def _parse_record(values: list[str]) -> TransferRecord:
     ) = values
     if date.fromisoformat(day).isoformat() != day:
         raise ValueError("Date must use YYYY-MM-DD.")
+
     if not folder.strip() or "\0" in folder or not Path(folder).is_absolute():
         raise ValueError("Folder must contain an absolute folder path.")
-    if not image.strip() or image in {".", ".."} or any(char in image for char in "/\\\0"):
+
+    if (
+        not image.strip()
+        or image in {".", ".."}
+        or any(char in image for char in "/\\\0")
+    ):
         raise ValueError("Image must contain a filename only, without a folder path.")
+
     location, region, country = location.strip(), region.strip(), country.strip()
     parsed_latitude = _parse_coordinate(latitude, "Latitude", 90)
     parsed_longitude = _parse_coordinate(longitude, "Longitude", 180)
@@ -193,20 +207,29 @@ def _parse_record(values: list[str]) -> TransferRecord:
             raise ValueError("Locations require both Region and Country.")
     elif region or country or latitude.strip() or longitude.strip():
         raise ValueError("Location details require a Location name.")
+
     if examination not in ("0", "1"):
         raise ValueError("Further Examination must be 0 or 1.")
+
     if kind not in ("IDENTIFICATION", "UNKNOWN"):
         raise ValueError("Type must be IDENTIFICATION or UNKNOWN.")
+
     pixel_x, pixel_y = int(x), int(y)
     if pixel_x < 0 or pixel_y < 0:
         raise ValueError("Coordinates must be non-negative integer pixels.")
+
     marker_number = None
     if kind == "IDENTIFICATION":
         marker_number = int(number)
         if marker_number <= 0 or not common.strip() or not scientific.strip():
-            raise ValueError("Identifications require a positive number and both species names.")
+            raise ValueError(
+                "Identifications require a positive number and both species names."
+            )
     elif any((number, category, common, scientific)):
-        raise ValueError("Unknown markers require blank number, category and species fields.")
+        raise ValueError(
+            "Unknown markers require blank number, category and species fields."
+        )
+
     return TransferRecord(
         footage_date=day,
         folder=str(Path(folder).resolve()),
@@ -237,6 +260,7 @@ def _location_id(connection: sqlite3.Connection, record: TransferRecord) -> int 
     """
     if not record.location:
         return None
+
     matches = [
         row[0]
         for row in connection.execute("SELECT Id, Name FROM LOCATION")
@@ -244,11 +268,19 @@ def _location_id(connection: sqlite3.Connection, record: TransferRecord) -> int 
     ]
     if len(matches) > 1:
         raise ValueError(f"Ambiguous location name {record.location!r}.")
+
     if matches:
         return matches[0]
+
     cursor = connection.execute(
         "INSERT INTO LOCATION (Name, Region, Country, Latitude, Longitude) VALUES (?, ?, ?, ?, ?)",
-        (record.location, record.region, record.country, record.latitude, record.longitude),
+        (
+            record.location,
+            record.region,
+            record.country,
+            record.latitude,
+            record.longitude,
+        ),
     )
     assert cursor.lastrowid is not None
     return cursor.lastrowid
@@ -270,7 +302,9 @@ def _folder_id(connection: sqlite3.Connection, record: TransferRecord) -> int:
                 "UPDATE FOLDER SET LocationId=? WHERE Id=?",
                 (_location_id(connection, record), row[0]),
             )
+
         return row[0]
+
     location_id = _location_id(connection, record)
     cursor = connection.execute(
         "INSERT INTO FOLDER (Path, Date, LocationId) VALUES (?, ?, ?)",
@@ -287,15 +321,23 @@ def _species_id(connection: sqlite3.Connection, record: TransferRecord) -> int:
         (record.common_name, record.scientific_name),
     ).fetchall()
     if rows:
-        if len(rows) != 1 or tuple(rows[0][1:]) != (record.common_name, record.scientific_name):
+        if len(rows) != 1 or tuple(rows[0][1:]) != (
+            record.common_name,
+            record.scientific_name,
+        ):
             raise ValueError("Species names conflict with the existing catalogue.")
+
         return rows[0][0]
+
     category_id = None
     if record.category:
-        connection.execute("INSERT OR IGNORE INTO CATEGORY (Name) VALUES (?)", (record.category,))
+        connection.execute(
+            "INSERT OR IGNORE INTO CATEGORY (Name) VALUES (?)", (record.category,)
+        )
         category_id = connection.execute(
             "SELECT Id FROM CATEGORY WHERE Name=?", (record.category,)
         ).fetchone()[0]
+
     cursor = connection.execute(
         "INSERT INTO SPECIES (CommonName, ScientificName, CategoryId) VALUES (?, ?, ?)",
         (record.common_name, record.scientific_name, category_id),
@@ -327,11 +369,13 @@ def _import_record(connection: sqlite3.Connection, record: TransferRecord) -> bo
             (image_id, record.x, record.y),
         ).fetchone():
             return False
+
         connection.execute(
             "INSERT INTO PENDING_IDENTIFICATION (ImageId, X, Y) VALUES (?, ?, ?)",
             (image_id, record.x, record.y),
         )
         return True
+
     existing = connection.execute(
         "SELECT X, Y FROM IDENTIFICATION WHERE ImageId=? AND Number=?",
         (image_id, record.number),
@@ -339,7 +383,11 @@ def _import_record(connection: sqlite3.Connection, record: TransferRecord) -> bo
     if existing:
         if tuple(existing) == (record.x, record.y):
             return False
-        raise ValueError(f"Identification number {record.number} already has a different position.")
+
+        raise ValueError(
+            f"Identification number {record.number} already has a different position."
+        )
+
     species_id = _species_id(connection, record)
     connection.execute(
         "INSERT INTO IDENTIFICATION (ImageId, SpeciesId, Number, X, Y) VALUES (?, ?, ?, ?, ?)",
@@ -370,6 +418,7 @@ def import_csv(repository: Repository, path: Path) -> TransferSummary:
                 "CSV columns do not match the current ReefTag export format. "
                 "Re-export using this version."
             )
+
         repository.connection.execute("BEGIN IMMEDIATE")
         for values in reader:
             try:
@@ -379,10 +428,12 @@ def import_csv(repository: Repository, path: Path) -> TransferSummary:
                     continue
             except ValueError as error:
                 raise ValueError(f"CSV line {reader.line_num}: {error}") from error
+
             images.add((record.folder, record.image))
             if record.kind == "IDENTIFICATION":
                 summary.identifications += 1
             else:
                 summary.unknowns += 1
+
     summary.images = len(images)
     return summary

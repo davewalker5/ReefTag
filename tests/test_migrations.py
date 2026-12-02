@@ -20,7 +20,9 @@ def test_initial_migration_and_repeat_startup(tmp_path: Path) -> None:
     repository = Repository(connection)
     repository.create(tmp_path / "fish.png", date(2026, 10, 13), 10, 20, "A", "Alpha")
     assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
-    assert {row[0] for row in connection.execute("SELECT migration_id FROM _yoyo_migration")} == {
+    assert {
+        row[0] for row in connection.execute("SELECT migration_id FROM _yoyo_migration")
+    } == {
         "0001_initial_schema",
         "0002_further_examination",
         "0003_pending_identification",
@@ -70,7 +72,9 @@ def test_pending_upgrade_and_failed_migration(
     monkeypatch.setattr(db, "MIGRATIONS_PATH", migration_path)
     path = tmp_path / "reef.sqlite3"
     connection = db.connect(path)
-    Repository(connection).create(tmp_path / "fish.png", date(2026, 10, 13), 0, 0, "A", "Alpha")
+    Repository(connection).create(
+        tmp_path / "fish.png", date(2026, 10, 13), 0, 0, "A", "Alpha"
+    )
     connection.close()
     (migration_path / "0003_test_upgrade.sql").write_text(
         "-- depends: 0002_further_examination\nALTER TABLE IMAGE ADD COLUMN Notes TEXT;\n"
@@ -83,11 +87,15 @@ def test_pending_upgrade_and_failed_migration(
         "-- depends: 0003_test_upgrade\nCREATE TABLE partial_change (id INTEGER);\n"
         "INSERT INTO absent_table VALUES (1);\n"
     )
-    with pytest.raises(db.MigrationError, match="Cannot apply ReefTag database migrations"):
+    with pytest.raises(
+        db.MigrationError, match="Cannot apply ReefTag database migrations"
+    ):
         db.connect(path)
     connection = sqlite3.connect(path)
     assert (
-        connection.execute("SELECT name FROM sqlite_master WHERE name='partial_change'").fetchone()
+        connection.execute(
+            "SELECT name FROM sqlite_master WHERE name='partial_change'"
+        ).fetchone()
         is None
     )
     assert connection.execute("SELECT COUNT(*) FROM _yoyo_migration").fetchone()[0] == 9
@@ -121,7 +129,9 @@ def test_missing_migration_assets_fail_startup(
         db.connect(tmp_path / "reef.sqlite3")
 
 
-def test_further_examination_upgrade(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_further_examination_upgrade(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Upgrade a populated original database without changing its saved observations."""
     original_migrations = db.MIGRATIONS_PATH
     legacy_migrations = tmp_path / "legacy_migrations"

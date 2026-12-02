@@ -25,7 +25,9 @@ def test_numbers_species_and_deletion(repository: Repository, tmp_path: Path) ->
     """Keep numbers stable and preserve shared records on deletion."""
     first, second = tmp_path / "one.png", tmp_path / "two.png"
     for path in (first, first, second):
-        repository.create(path, DAY, 10, 20, " Surgeonfish ", " Acanthurus leucosternon ")
+        repository.create(
+            path, DAY, 10, 20, " Surgeonfish ", " Acanthurus leucosternon "
+        )
     observations = repository.identifications(first)
     assert [a.number for a in observations] == [1, 2]
     assert repository.identifications(second)[0].number == 1
@@ -57,14 +59,19 @@ def test_image_identity_uses_full_path(repository: Repository, tmp_path: Path) -
     original = tmp_path / "original" / "frame.PNG"
     relocated = tmp_path / "relocated" / "frame.PNG"
     repository.create(original, DAY, 10, 20, "A", "Alpha")
-    assert repository.connection.execute("SELECT Name FROM IMAGE").fetchone()[0] == original.name
+    assert (
+        repository.connection.execute("SELECT Name FROM IMAGE").fetchone()[0]
+        == original.name
+    )
     assert repository.identifications(relocated) == []
     assert repository.image_date(relocated) is None
     repository.create(relocated, DAY, 30, 40, "A", "Alpha")
     repository.save_folder_date(relocated.parent, date(2026, 10, 14))
     assert repository.image_date(original) == DAY
     assert repository.image_date(relocated) == date(2026, 10, 14)
-    assert repository.connection.execute("SELECT COUNT(*) FROM IMAGE").fetchone()[0] == 2
+    assert (
+        repository.connection.execute("SELECT COUNT(*) FROM IMAGE").fetchone()[0] == 2
+    )
     assert [a.number for a in repository.identifications(original)] == [1]
     assert [a.number for a in repository.identifications(relocated)] == [1]
     assert repository.tagged_image_counts() == {str(original): 1, str(relocated): 1}
@@ -78,14 +85,19 @@ def test_relative_image_path_is_stored_as_absolute(
     relative = Path("photos") / "frame.png"
     repository.create_pending(relative, DAY, 10, 20)
     absolute = tmp_path / relative
-    assert repository.connection.execute("SELECT Name FROM IMAGE").fetchone()[0] == absolute.name
-    assert repository.pending_identifications(absolute) == repository.pending_identifications(
-        relative
+    assert (
+        repository.connection.execute("SELECT Name FROM IMAGE").fetchone()[0]
+        == absolute.name
     )
+    assert repository.pending_identifications(
+        absolute
+    ) == repository.pending_identifications(relative)
     assert repository.further_examination_images() == {str(absolute)}
 
 
-def test_atomic_failure_and_foreign_keys(repository: Repository, tmp_path: Path) -> None:
+def test_atomic_failure_and_foreign_keys(
+    repository: Repository, tmp_path: Path
+) -> None:
     """Roll back newly inserted parents when the final annotation insert fails."""
     connection = repository.connection
     assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
@@ -128,7 +140,12 @@ def test_duplicates_dates_and_restart(tmp_path: Path) -> None:
 
 def test_configuration(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Reject absent, relative and directory database configuration."""
-    for value in ("", "relative.sqlite3", str(tmp_path), str(tmp_path / "absent" / "db")):
+    for value in (
+        "",
+        "relative.sqlite3",
+        str(tmp_path),
+        str(tmp_path / "absent" / "db"),
+    ):
         monkeypatch.setenv("REEFTAG_DB_PATH", value)
         with pytest.raises(ValueError):
             database_path()
@@ -136,18 +153,23 @@ def test_configuration(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     assert database_path() == tmp_path / "db.sqlite3"
 
 
-def test_integer_primary_and_foreign_keys(repository: Repository, tmp_path: Path) -> None:
+def test_integer_primary_and_foreign_keys(
+    repository: Repository, tmp_path: Path
+) -> None:
     """Let SQLite allocate integer keys and use those keys for all relationships."""
     path = tmp_path / "frame.png"
     repository.create(path, DAY, 10, 20, "A", "Alpha")
     repository.create(path, DAY, 30, 40, "B", "Beta")
     connection = repository.connection
     for table in ("IMAGE", "SPECIES", "IDENTIFICATION"):
-        columns = {row[1]: row for row in connection.execute(f"PRAGMA table_info({table})")}
+        columns = {
+            row[1]: row for row in connection.execute(f"PRAGMA table_info({table})")
+        }
         assert columns["id"][2] == "INTEGER"
         assert columns["id"][5] == 1
         assert all(
-            row[0] == "integer" for row in connection.execute(f"SELECT typeof(id) FROM {table}")
+            row[0] == "integer"
+            for row in connection.execute(f"SELECT typeof(id) FROM {table}")
         )
     assert all(
         tuple(row) == ("integer", "integer")
@@ -156,7 +178,9 @@ def test_integer_primary_and_foreign_keys(repository: Repository, tmp_path: Path
         )
     )
     observations = repository.identifications(path)
-    assert all(isinstance(a.id, int) and isinstance(a.species.id, int) for a in observations)
+    assert all(
+        isinstance(a.id, int) and isinstance(a.species.id, int) for a in observations
+    )
     assert len({a.id for a in observations}) == 2
     assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
     with pytest.raises(sqlite3.IntegrityError):
@@ -185,7 +209,9 @@ def test_pending_lifecycle(tmp_path: Path) -> None:
     with pytest.raises(ValueError):
         repository.create(path, footage_date, 0, 0, "", "", pending_id=pending[0].id)
     assert repository.pending_identifications(path) == pending
-    repository.create(path, footage_date, 0, 0, "Fish", "Fish species", pending_id=pending[0].id)
+    repository.create(
+        path, footage_date, 0, 0, "Fish", "Fish species", pending_id=pending[0].id
+    )
     identified = repository.identifications(path)[0]
     assert (identified.number, identified.x, identified.y) == (1, 12, 34)
     connection.close()
