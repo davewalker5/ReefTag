@@ -10,7 +10,9 @@ from reef_tag.preferences import Preferences, preferences_path
 
 def test_standard_location() -> None:
     """Use Qt's per-application configuration directory with an explicit INI filename."""
-    expected = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)
+    expected = QStandardPaths.writableLocation(
+        QStandardPaths.StandardLocation.AppConfigLocation
+    )
     assert preferences_path() == Path(expected) / "preferences.ini"
 
 

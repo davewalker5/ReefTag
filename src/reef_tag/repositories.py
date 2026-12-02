@@ -45,8 +45,11 @@ class Repository:
         """Return every saved folder, including folders without image records."""
         paths = self.image_paths()
         images: dict[int, dict[int, str]] = {}
-        for image_id, folder_id in self.connection.execute("SELECT id, FolderId FROM IMAGE"):
+        for image_id, folder_id in self.connection.execute(
+            "SELECT id, FolderId FROM IMAGE"
+        ):
             images.setdefault(folder_id, {})[image_id] = paths[image_id]
+
         return tuple(
             Folder(
                 folder_id,
@@ -68,7 +71,10 @@ class Repository:
         :raises ValueError: If the source changed since validation.
         :raises sqlite3.Error: If paths collide; all changes are rolled back.
         """
-        target = next((item for item in self.folders() if item.path == destination.resolve()), None)
+        target = next(
+            (item for item in self.folders() if item.path == destination.resolve()),
+            None,
+        )
         self.save_folder(
             folder,
             destination,
@@ -97,21 +103,32 @@ class Repository:
         :raises sqlite3.Error: If the location is invalid or image filenames collide.
         """
         # Keep unedited legacy path spelling intact, including non-native paths.
-        path = str(folder.path) if destination == folder.path else str(destination.resolve())
+        path = (
+            str(folder.path)
+            if destination == folder.path
+            else str(destination.resolve())
+        )
         with self.connection:
             self.connection.execute("BEGIN IMMEDIATE")
-            current = next((item for item in self.folders() if item.id == folder.id), None)
+            current = next(
+                (item for item in self.folders() if item.id == folder.id), None
+            )
             if current != folder:
-                raise ValueError("The folder changed. Close and reopen Folder Management.")
+                raise ValueError(
+                    "The folder changed. Close and reopen Folder Management."
+                )
+
             target = self.connection.execute(
                 "SELECT Id FROM FOLDER WHERE Path=?", (path,)
             ).fetchone()
             target_id = target[0] if target else folder.id
             if target_id != folder.id:
                 self.connection.execute(
-                    "UPDATE IMAGE SET FolderId=? WHERE FolderId=?", (target_id, folder.id)
+                    "UPDATE IMAGE SET FolderId=? WHERE FolderId=?",
+                    (target_id, folder.id),
                 )
                 self.connection.execute("DELETE FROM FOLDER WHERE Id=?", (folder.id,))
+
             self.connection.execute(
                 "UPDATE FOLDER SET Path=?, Date=?, LocationId=? WHERE Id=?",
                 (path, default_date.isoformat(), location_id, target_id),
@@ -126,6 +143,7 @@ class Repository:
         """
         if not changes:
             return
+
         with self.connection:
             self.connection.execute("BEGIN IMMEDIATE")
             current_paths = self.image_paths()
@@ -136,18 +154,21 @@ class Repository:
                         "Image paths changed during folder mapping. Close the dialog "
                         "and run Check Image Paths again."
                     )
+
                 original, replacement = Path(change.original), Path(change.replacement)
                 folders[str(original.parent)] = str(replacement.parent)
                 default = self.folder_date(original.parent)
                 assert default is not None
                 location_id = self.connection.execute(
-                    "SELECT LocationId FROM FOLDER WHERE Path=?", (str(original.parent),)
+                    "SELECT LocationId FROM FOLDER WHERE Path=?",
+                    (str(original.parent),),
                 ).fetchone()[0]
                 folder_id = self._folder_id(replacement.parent, default, location_id)
                 self.connection.execute(
                     "UPDATE IMAGE SET FolderId=?, Name=? WHERE id=?",
                     (folder_id, replacement.name, change.image_id),
                 )
+
             for original in folders:
                 self.connection.execute(
                     "DELETE FROM FOLDER WHERE Path=? AND NOT EXISTS "
@@ -179,7 +200,9 @@ class Repository:
                 (str(folder.resolve()), value.isoformat()),
             )
 
-    def _folder_id(self, folder: Path, value: date, location_id: int | None = None) -> int:
+    def _folder_id(
+        self, folder: Path, value: date, location_id: int | None = None
+    ) -> int:
         """Find or create a folder inside the caller's transaction.
 
         :param folder: Image directory.
@@ -271,6 +294,7 @@ class Repository:
             f"JOIN {IMAGE_PATHS} m ON m.id=i.ImageId"
         ):
             images.setdefault(species_id, set()).add(name)
+
         return images
 
     def further_examination_images(self) -> set[str]:
@@ -282,12 +306,17 @@ class Repository:
             )
         }
 
-    def set_further_examination(self, path: Path, footage_date: date, enabled: bool) -> None:
+    def set_further_examination(
+        self, path: Path, footage_date: date, enabled: bool
+    ) -> None:
         """Save the flag independently of identifications, retaining existing image data."""
         with self.connection:
             self.connection.execute("BEGIN IMMEDIATE")
             if not enabled and self.pending_identifications(path):
-                raise ValueError("Resolve all unknown markers before clearing further examination.")
+                raise ValueError(
+                    "Resolve all unknown markers before clearing further examination."
+                )
+
             self.connection.execute(
                 "INSERT INTO IMAGE (FolderId, Name, FurtherExamination) VALUES (?, ?, ?) "
                 "ON CONFLICT(FolderId, Name) DO UPDATE SET "
@@ -314,6 +343,7 @@ class Repository:
         common_name, scientific_name = common_name.strip(), scientific_name.strip()
         if not common_name or not scientific_name:
             raise ValueError("Both common name and scientific name are required.")
+
         rows = self.connection.execute(
             """SELECT id, CommonName, ScientificName FROM SPECIES
             WHERE CommonName=? OR ScientificName=?""",
@@ -322,13 +352,16 @@ class Repository:
         if rows:
             if len(rows) == 1 and tuple(rows[0][1:]) == (common_name, scientific_name):
                 self.connection.execute(
-                    "UPDATE SPECIES SET CategoryId=? WHERE id=?", (category_id, rows[0][0])
+                    "UPDATE SPECIES SET CategoryId=? WHERE id=?",
+                    (category_id, rows[0][0]),
                 )
                 return rows[0][0]
+
             existing = "; ".join(f"{row[1]} ({row[2]})" for row in rows)
             raise ValueError(
                 f"A name already belongs to {existing}. Select it or correct the names."
             )
+
         cursor = self.connection.execute(
             "INSERT INTO SPECIES (CommonName, ScientificName, CategoryId) VALUES (?, ?, ?)",
             (common_name, scientific_name, category_id),
@@ -362,21 +395,32 @@ class Repository:
         """
         if not isinstance(x, int) or not isinstance(y, int) or x < 0 or y < 0:
             raise ValueError("Coordinates must be non-negative integer pixels.")
+
         with self.connection:
             # Acquire the write lock before reading numbering or catalogue state.
             self.connection.execute("BEGIN IMMEDIATE")
             if pending_id is not None:
                 pending = next(
-                    (item for item in self.pending_identifications(path) if item.id == pending_id),
+                    (
+                        item
+                        for item in self.pending_identifications(path)
+                        if item.id == pending_id
+                    ),
                     None,
                 )
                 if pending is None:
-                    raise ValueError("This unknown marker no longer exists. Refresh the image.")
+                    raise ValueError(
+                        "This unknown marker no longer exists. Refresh the image."
+                    )
+
                 x, y = pending.x, pending.y
                 self.connection.execute(
                     "DELETE FROM PENDING_IDENTIFICATION WHERE id=?", (pending_id,)
                 )
-            species_id = self._resolve_species(common_name, scientific_name, category_id)
+
+            species_id = self._resolve_species(
+                common_name, scientific_name, category_id
+            )
             identity = image_identity(path)
             row = self.connection.execute(
                 f"SELECT id FROM {IMAGE_PATHS} WHERE Name=?", (identity,)
@@ -390,8 +434,10 @@ class Repository:
                 )
                 assert cursor.lastrowid is not None
                 image_id = cursor.lastrowid
+
             number = self.connection.execute(
-                "SELECT COALESCE(MAX(Number), 0)+1 FROM IDENTIFICATION WHERE ImageId=?", (image_id,)
+                "SELECT COALESCE(MAX(Number), 0)+1 FROM IDENTIFICATION WHERE ImageId=?",
+                (image_id,),
             ).fetchone()[0]
             self.connection.execute(
                 "INSERT INTO IDENTIFICATION (ImageId, SpeciesId, Number, X, Y) "
@@ -420,16 +466,24 @@ class Repository:
             if not self.connection.execute(
                 "SELECT 1 FROM IDENTIFICATION WHERE id=?", (identification_id,)
             ).fetchone():
-                raise ValueError("This identification no longer exists. Refresh the image.")
-            species_id = self._resolve_species(common_name, scientific_name, category_id)
+                raise ValueError(
+                    "This identification no longer exists. Refresh the image."
+                )
+
+            species_id = self._resolve_species(
+                common_name, scientific_name, category_id
+            )
             self.connection.execute(
-                "UPDATE IDENTIFICATION SET SpeciesId=? WHERE id=?", (species_id, identification_id)
+                "UPDATE IDENTIFICATION SET SpeciesId=? WHERE id=?",
+                (species_id, identification_id),
             )
 
     def delete(self, identification_id: int) -> None:
         """Delete only an observation, retaining its parent and catalogue entry."""
         with self.connection:
-            self.connection.execute("DELETE FROM IDENTIFICATION WHERE id=?", (identification_id,))
+            self.connection.execute(
+                "DELETE FROM IDENTIFICATION WHERE id=?", (identification_id,)
+            )
 
     def pending_identifications(self, path: Path) -> list[PendingIdentification]:
         """Return unknown markers for an image path in stable creation order.
@@ -457,6 +511,7 @@ class Repository:
         """
         if not isinstance(x, int) or not isinstance(y, int) or x < 0 or y < 0:
             raise ValueError("Coordinates must be non-negative integer pixels.")
+
         with self.connection:
             self.connection.execute(
                 "INSERT INTO IMAGE (FolderId, Name, FurtherExamination) VALUES (?, ?, 1) "
@@ -475,7 +530,9 @@ class Repository:
         :param pending_id: Primary key of the marker to remove.
         """
         with self.connection:
-            self.connection.execute("DELETE FROM PENDING_IDENTIFICATION WHERE id=?", (pending_id,))
+            self.connection.execute(
+                "DELETE FROM PENDING_IDENTIFICATION WHERE id=?", (pending_id,)
+            )
 
     def categories(self) -> list[Category]:
         """Return categories with species counts in name order."""
@@ -493,6 +550,7 @@ class Repository:
         name = name.strip()
         if not name:
             raise ValueError("Enter a category name.")
+
         with self.connection:
             self.connection.execute("BEGIN IMMEDIATE")
             if any(
@@ -500,8 +558,11 @@ class Repository:
                 for c in self.categories()
             ):
                 raise ValueError("A category with that name already exists.")
+
             if category_id is None:
-                self.connection.execute("INSERT INTO CATEGORY (Name) VALUES (?)", (name,))
+                self.connection.execute(
+                    "INSERT INTO CATEGORY (Name) VALUES (?)", (name,)
+                )
             elif (
                 self.connection.execute(
                     "UPDATE CATEGORY SET Name=? WHERE Id=?", (name, category_id)
@@ -517,16 +578,24 @@ class Repository:
             if self.connection.execute(
                 "SELECT 1 FROM SPECIES WHERE CategoryId=?", (category_id,)
             ).fetchone():
-                raise ValueError("This category is used by species and cannot be deleted.")
+                raise ValueError(
+                    "This category is used by species and cannot be deleted."
+                )
+
             self.connection.execute("DELETE FROM CATEGORY WHERE Id=?", (category_id,))
 
     def update_species(
-        self, species_id: int, common_name: str, scientific_name: str, category_id: int | None
+        self,
+        species_id: int,
+        common_name: str,
+        scientific_name: str,
+        category_id: int | None,
     ) -> None:
         """Update a shared catalogue entry without changing observation assignments."""
         common_name, scientific_name = common_name.strip(), scientific_name.strip()
         if not common_name or not scientific_name:
             raise ValueError("Both common name and scientific name are required.")
+
         with self.connection:
             self.connection.execute("BEGIN IMMEDIATE")
             if any(
@@ -538,6 +607,7 @@ class Repository:
                 for s in self.species()
             ):
                 raise ValueError("A species with one of these names already exists.")
+
             if (
                 self.connection.execute(
                     "UPDATE SPECIES SET CommonName=?, ScientificName=?, CategoryId=? WHERE id=?",
@@ -580,9 +650,18 @@ class Repository:
         for label, value in (("name", name), ("region", region), ("country", country)):
             if not value:
                 raise ValueError(f"Enter a location {label}.")
-        for label, value, limit in (("Latitude", latitude, 90), ("Longitude", longitude, 180)):
-            if value is not None and (not math.isfinite(value) or not -limit <= value <= limit):
-                raise ValueError(f"{label} must be between {-limit} and {limit} degrees.")
+
+        for label, value, limit in (
+            ("Latitude", latitude, 90),
+            ("Longitude", longitude, 180),
+        ):
+            if value is not None and (
+                not math.isfinite(value) or not -limit <= value <= limit
+            ):
+                raise ValueError(
+                    f"{label} must be between {-limit} and {limit} degrees."
+                )
+
         values = (name, region, country, latitude, longitude)
         with self.connection:
             if location_id is None:

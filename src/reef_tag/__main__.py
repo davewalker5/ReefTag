@@ -29,9 +29,11 @@ def main() -> int:
     except (ValueError, OSError, sqlite3.Error, MigrationError) as error:
         if connection is not None:
             connection.close()
+
         logging.exception("ReefTag startup failed")
         QMessageBox.critical(None, "Cannot start ReefTag", str(error))
         return 1
+
     try:
         window.show()
         return application.exec()

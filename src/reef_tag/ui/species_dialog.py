@@ -36,10 +36,12 @@ class SpeciesDialog(QDialog):
         self.selector.addItem("Enter a new species…")
         for species in catalogue:
             self.selector.addItem(f"{species.common_name} ({species.scientific_name})")
+
         self.category = QComboBox()
         self.category.addItem("", None)
         for category in categories or []:
             self.category.addItem(category.name, category.id)
+
         self.common = QLineEdit()
         self.scientific = QLineEdit()
         self.selector.currentIndexChanged.connect(self.select_species)
@@ -51,7 +53,10 @@ class SpeciesDialog(QDialog):
                 if isinstance(annotation, Identification)
                 else "Unknown"
             )
-            layout.addWidget(QLabel(f"{label} · pixel ({annotation.x}, {annotation.y})"))
+            layout.addWidget(
+                QLabel(f"{label} · pixel ({annotation.x}, {annotation.y})")
+            )
+
         form = self.form = QFormLayout()
         # Grow every field on macOS too, where the native form style can cap widths.
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
@@ -72,6 +77,7 @@ class SpeciesDialog(QDialog):
             delete = QPushButton("Delete")
             delete.clicked.connect(self.delete_annotation)
             buttons.addWidget(delete)
+
         buttons.addStretch()
         cancel = QPushButton("Cancel")
         cancel.clicked.connect(self.reject)
@@ -80,14 +86,20 @@ class SpeciesDialog(QDialog):
             unknown = self.unknown_button = QPushButton("Unknown")
             unknown.clicked.connect(self.mark_unknown)
             buttons.addWidget(unknown)
+
         ok = QPushButton("OK")
         ok.setDefault(True)
         ok.clicked.connect(self.accept)
         buttons.addWidget(ok)
         if isinstance(annotation, Identification):
             self.selector.setCurrentIndex(
-                next(i + 1 for i, s in enumerate(catalogue) if s.id == annotation.species.id)
+                next(
+                    i + 1
+                    for i, s in enumerate(catalogue)
+                    if s.id == annotation.species.id
+                )
             )
+
         layout.addLayout(buttons)
 
     def mark_unknown(self) -> None:
@@ -116,8 +128,11 @@ class SpeciesDialog(QDialog):
         """Keep incomplete or conflicting species entries open for correction."""
         common, scientific = self.names()
         if not common or not scientific:
-            QMessageBox.warning(self, "Species required", "Enter both names or select a species.")
+            QMessageBox.warning(
+                self, "Species required", "Enter both names or select a species."
+            )
             return
+
         conflicts = [
             s
             for s in self.catalogue
@@ -131,13 +146,16 @@ class SpeciesDialog(QDialog):
                 "A name already exists in the catalogue. Select that species or correct the names.",
             )
             return
+
         super().accept()
 
     def delete_annotation(self) -> None:
         """Require confirmation before returning a deletion request."""
         if (
             QMessageBox.question(
-                self, "Delete identification?", "Permanently delete this identification?"
+                self,
+                "Delete identification?",
+                "Permanently delete this identification?",
             )
             == QMessageBox.StandardButton.Yes
         ):

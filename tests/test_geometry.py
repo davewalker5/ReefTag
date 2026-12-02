@@ -30,7 +30,11 @@ def test_discovery(tmp_path: Path) -> None:
         (tmp_path / name).write_bytes(b"123")
     (tmp_path / "sub").mkdir()
     (tmp_path / "sub" / "hidden.png").touch()
-    assert [path.name for path, _ in discover_images(tmp_path)] == ["A.png", "b.JPG", "c.JpEg"]
+    assert [path.name for path, _ in discover_images(tmp_path)] == [
+        "A.png",
+        "b.JPG",
+        "c.JpEg",
+    ]
 
 
 def test_zoom_and_pan_bounds() -> None:

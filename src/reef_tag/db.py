@@ -23,7 +23,9 @@ def migrate(path: Path) -> None:
     try:
         migrations = read_migrations(str(MIGRATIONS_PATH))
         if not migrations:
-            raise MigrationError("No bundled database migrations were found. Reinstall ReefTag.")
+            raise MigrationError(
+                "No bundled database migrations were found. Reinstall ReefTag."
+            )
         # Yoyo passes the encoded path to SQLite's URI parser. Quote reserved characters
         # so filenames containing spaces, ?, # or % refer to the same file as sqlite3.connect.
         uri = "sqlite:///" + quote(str(path.resolve()), safe="/")
@@ -31,7 +33,13 @@ def migrate(path: Path) -> None:
             backend.connection.execute("PRAGMA foreign_keys = ON")
             with backend.lock():
                 backend.apply_migrations(backend.to_apply(migrations))
-    except (sqlite3.Error, OSError, BadMigration, MigrationConflict, LockTimeout) as error:
+    except (
+        sqlite3.Error,
+        OSError,
+        BadMigration,
+        MigrationConflict,
+        LockTimeout,
+    ) as error:
         raise MigrationError(
             "Cannot apply ReefTag database migrations. Check database access and the error below. "
             "If this is a database from the pre-migration test version, use a fresh database file. "

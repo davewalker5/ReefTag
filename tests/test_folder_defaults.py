@@ -14,7 +14,9 @@ from reef_tag.models import ImagePathChange
 from reef_tag.repositories import Repository
 
 
-def test_populated_upgrade_and_rollback(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_populated_upgrade_and_rollback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Use the lowest image ID's date and preserve annotations through both directions."""
     migrations = db.MIGRATIONS_PATH
     legacy = tmp_path / "migrations"
@@ -66,23 +68,30 @@ def test_populated_upgrade_and_rollback(tmp_path: Path, monkeypatch: pytest.Monk
         backend.connection.execute("PRAGMA foreign_keys=ON")
         with backend.lock():
             pending = backend.to_rollback(read_migrations(str(migrations)))
-            backend.rollback_migrations([m for m in pending if m.id >= "0005_folder_defaults"])
+            backend.rollback_migrations(
+                [m for m in pending if m.id >= "0005_folder_defaults"]
+            )
         # Phase 3 deliberately replaces former image overrides with their folder date.
         expected = [
-            (key, name, "2026-10-11" if key == 9 else day, flag) for key, name, day, flag in images
+            (key, name, "2026-10-11" if key == 9 else day, flag)
+            for key, name, day, flag in images
         ]
-        assert sorted(backend.connection.execute("SELECT * FROM IMAGE")) == sorted(expected)
-        assert backend.connection.execute("SELECT * FROM IDENTIFICATION").fetchall() == [
-            (1, 9, 1, 1, 10, 20)
-        ]
-        assert backend.connection.execute("SELECT * FROM PENDING_IDENTIFICATION").fetchall() == [
-            (1, 9, 30, 40)
-        ]
+        assert sorted(backend.connection.execute("SELECT * FROM IMAGE")) == sorted(
+            expected
+        )
+        assert backend.connection.execute(
+            "SELECT * FROM IDENTIFICATION"
+        ).fetchall() == [(1, 9, 1, 1, 10, 20)]
+        assert backend.connection.execute(
+            "SELECT * FROM PENDING_IDENTIFICATION"
+        ).fetchall() == [(1, 9, 30, 40)]
         assert backend.connection.execute("PRAGMA foreign_key_check").fetchall() == []
     db.connect(path).close()
 
 
-def test_defaults_persist_and_mapping_preserves_destination_default(tmp_path: Path) -> None:
+def test_defaults_persist_and_mapping_preserves_destination_default(
+    tmp_path: Path,
+) -> None:
     """Store defaults independently of images and retain a mapped destination's date."""
     path = tmp_path / "folders.db"
     old, new, empty = (tmp_path / name for name in ("old", "new", "empty"))

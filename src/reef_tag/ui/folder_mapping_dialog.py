@@ -48,6 +48,7 @@ def pick_folder_date(parent: QWidget, folder: Path, initial: date) -> date | Non
     layout.addWidget(buttons)
     if dialog.exec() == QDialog.DialogCode.Accepted:
         return picker.date().toPython()
+
     return None
 
 
@@ -63,7 +64,9 @@ class FolderManagementDialog(QDialog):
         """Build and validate the folder table, optionally marking the active directory."""
         super().__init__(parent)
         self.repository = repository
-        self.current_folder = current_folder.resolve() if current_folder is not None else None
+        self.current_folder = (
+            current_folder.resolve() if current_folder is not None else None
+        )
         self.changed = False
         self.setWindowTitle("Folders")
         self.setModal(True)
@@ -78,8 +81,12 @@ class FolderManagementDialog(QDialog):
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.verticalHeader().hide()
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.ResizeToContents
+        )
+        self.table.horizontalHeader().setSectionResizeMode(
+            1, QHeaderView.ResizeMode.Stretch
+        )
         self.table.cellDoubleClicked.connect(self.edit_cell)
         layout.addWidget(self.table)
         buttons = QHBoxLayout()
@@ -92,19 +99,30 @@ class FolderManagementDialog(QDialog):
 
     def refresh(self) -> None:
         """Reload every saved folder and check each directly referenced photograph."""
-        locations = {location.id: location.name for location in self.repository.locations()}
+        locations = {
+            location.id: location.name for location in self.repository.locations()
+        }
         self.folders = self.repository.folders()
         self.table.setRowCount(len(self.folders))
         for row, folder in enumerate(self.folders):
             exists = folder.path.is_absolute() and folder.path.is_dir()
-            matched = sum(Path(path).is_file() for path in folder.images.values()) if exists else 0
+            matched = (
+                sum(Path(path).is_file() for path in folder.images.values())
+                if exists
+                else 0
+            )
             total = len(folder.images)
             if exists and matched == total:
                 symbol, color, description = "✓", "#388e3c", "All images found"
             elif matched:
                 symbol, color, description = "?", "#b58900", "Some images missing"
             else:
-                symbol, color, description = "✱", "#d32f2f", "Folder or all images missing"
+                symbol, color, description = (
+                    "✱",
+                    "#d32f2f",
+                    "Folder or all images missing",
+                )
+
             values = [
                 symbol,
                 str(folder.path),
@@ -122,8 +140,10 @@ class FolderManagementDialog(QDialog):
                     font = item.font()
                     font.setPointSize(20)
                     item.setFont(font)
+
                 item.setToolTip(description if column == 0 else value)
                 self.table.setItem(row, column, item)
+
         self.table.resizeRowsToContents()
 
     def edit_cell(self, row: int, column: int) -> None:
@@ -133,9 +153,11 @@ class FolderManagementDialog(QDialog):
             editor = FolderEditorDialog(self.repository, folder, self)
             if editor.exec() != QDialog.DialogCode.Accepted:
                 return
+
             self.changed = True
             if folder.path == self.current_folder:
                 self.current_folder = editor.destination
+
             self.refresh()
         except (OSError, ValueError, sqlite3.Error) as error:
             LOGGER.warning("Cannot update folder %s: %s", folder.path, error)
@@ -165,6 +187,7 @@ def check_image_paths(
                 "Some image paths could not be checked",
                 "These paths were left unchanged:\n\n" + "\n".join(result.issues),
             )
+
         if not missing:
             if manual and not result.issues:
                 QMessageBox.information(
@@ -172,11 +195,20 @@ def check_image_paths(
                     "Check Image Paths",
                     "All image folders referenced by ReefTag were found.",
                 )
+
             return False
-        dialog = FolderManagementDialog(repository, parent, getattr(parent, "folder", None))
+
+        dialog = FolderManagementDialog(
+            repository, parent, getattr(parent, "folder", None)
+        )
         dialog.exec()
-        if dialog.changed and dialog.current_folder is not None and on_folder_changed is not None:
+        if (
+            dialog.changed
+            and dialog.current_folder is not None
+            and on_folder_changed is not None
+        ):
             on_folder_changed(dialog.current_folder)
+
         return dialog.changed
     except sqlite3.Error as error:
         LOGGER.exception("Cannot check image paths")

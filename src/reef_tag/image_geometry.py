@@ -19,10 +19,16 @@ class ImageGeometry:
     def __post_init__(self) -> None:
         """Reject empty dimensions before calculating a scale."""
         if (
-            min(self.source_width, self.source_height, self.viewport_width, self.viewport_height)
+            min(
+                self.source_width,
+                self.source_height,
+                self.viewport_width,
+                self.viewport_height,
+            )
             <= 0
         ):
             raise ValueError("Image and viewport dimensions must be positive.")
+
         if (
             not all(isfinite(value) for value in (self.zoom, self.pan_x, self.pan_y))
             or self.zoom < 1
@@ -33,7 +39,8 @@ class ImageGeometry:
     def scale(self) -> float:
         """Return screen pixels per source pixel."""
         return self.zoom * min(
-            self.viewport_width / self.source_width, self.viewport_height / self.source_height
+            self.viewport_width / self.source_width,
+            self.viewport_height / self.source_height,
         )
 
     @property
@@ -59,10 +66,12 @@ class ImageGeometry:
         """Truncate an in-image click to source pixels; ignore letterboxed margins."""
         if not (0 <= x < self.viewport_width and 0 <= y < self.viewport_height):
             return None
+
         left, top = self.offset
         sx, sy = (x - left) / self.scale, (y - top) / self.scale
         if not (0 <= sx < self.source_width and 0 <= sy < self.source_height):
             return None
+
         return min(int(sx), self.source_width - 1), min(int(sy), self.source_height - 1)
 
     def to_preview(self, x: int, y: int) -> tuple[float, float]:

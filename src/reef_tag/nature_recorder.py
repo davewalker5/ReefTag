@@ -44,6 +44,7 @@ def parse_date(value: str) -> date:
     parsed = date.fromisoformat(value)
     if parsed.isoformat() != value:
         raise ValueError("Date must use YYYY-MM-DD format.")
+
     return parsed
 
 
@@ -69,7 +70,9 @@ class _Sighting:
     location: Location
 
 
-def _read_sightings(connection: sqlite3.Connection, selected_date: str) -> list[_Sighting]:
+def _read_sightings(
+    connection: sqlite3.Connection, selected_date: str
+) -> list[_Sighting]:
     """Read eligible observations without changing the source database.
 
     :param connection: Read-only ReefTag connection with folder locations.
@@ -84,13 +87,16 @@ def _read_sightings(connection: sqlite3.Connection, selected_date: str) -> list[
         "LOCATION": {"Id", "Name", "Region", "Country", "Latitude", "Longitude"},
     }
     for table, required in required_columns.items():
-        columns = {row["name"] for row in connection.execute(f"PRAGMA table_info({table})")}
+        columns = {
+            row["name"] for row in connection.execute(f"PRAGMA table_info({table})")
+        }
         if not required.issubset(columns):
             raise ValueError(
                 "This ReefTag database does not support folder locations. "
                 "Open it in the current ReefTag application to upgrade it, "
                 "then assign locations in Tools > Manage Folders before transferring."
             )
+
     rows = connection.execute(
         """SELECT DISTINCT s.Id, s.CommonName, s.ScientificName, c.Name,
                   l.Id, l.Name, l.Region, l.Country, l.Latitude, l.Longitude
@@ -106,7 +112,9 @@ def _read_sightings(connection: sqlite3.Connection, selected_date: str) -> list[
     return [_Sighting(_Species(*row[:4]), Location(*row[4:])) for row in rows]
 
 
-def _ensure_location(connection: sqlite3.Connection, location: Location, stamp: str) -> int:
+def _ensure_location(
+    connection: sqlite3.Connection, location: Location, stamp: str
+) -> int:
     """Reuse a unique name match unchanged or insert mapped location and audit fields.
 
     :param connection: Destination connection inside the transfer transaction.
@@ -118,6 +126,7 @@ def _ensure_location(connection: sqlite3.Connection, location: Location, stamp: 
     """
     if not location.name.strip():
         raise ValueError("Source location names must not be blank.")
+
     matches = [
         row["Id"]
         for row in connection.execute("SELECT Id, Name FROM Locations")
@@ -125,8 +134,10 @@ def _ensure_location(connection: sqlite3.Connection, location: Location, stamp: 
     ]
     if len(matches) > 1:
         raise ValueError(f"Ambiguous location mapping for {location.name!r}.")
+
     if matches:
         return matches[0]
+
     cursor = connection.execute(
         """INSERT INTO Locations
            (Name, County, Country, Latitude, Longitude, Created_By, Updated_By,
@@ -161,8 +172,10 @@ def _ensure_category(connection: sqlite3.Connection, name: str, stamp: str) -> i
     ]
     if len(matches) > 1:
         raise ValueError(f"Ambiguous category mapping for {name!r}.")
+
     if matches:
         return matches[0]
+
     cursor = connection.execute(
         "INSERT INTO Categories (Name, Created_By, Updated_By, Date_Created, Date_Updated) "
         "VALUES (?, 1, 1, ?, ?)",
@@ -184,14 +197,23 @@ def _match_species(source: _Species, targets: list[_Species]) -> int | None:
     scientific = source.scientific_name.casefold()
     matches = [row for row in targets if row.common_name.casefold() == common]
     if not matches:
-        matches = [row for row in targets if row.scientific_name.casefold() == scientific]
+        matches = [
+            row for row in targets if row.scientific_name.casefold() == scientific
+        ]
+
     if not matches:
         return None
+
     if len(matches) != 1:
         raise ValueError(f"Ambiguous species mapping for {source.common_name!r}.")
+
     match = matches[0]
-    if match.common_name.casefold() != common or match.scientific_name.casefold() != scientific:
+    if (
+        match.common_name.casefold() != common
+        or match.scientific_name.casefold() != scientific
+    ):
         raise ValueError(f"Conflicting species names for {source.common_name!r}.")
+
     return match.id
 
 
@@ -213,17 +235,21 @@ def transfer(
     species_messages: list[str] = []
     if reef_tag_path.resolve() == nature_recorder_path.resolve():
         raise ValueError("Source and destination must be different database files.")
+
     with closing(_open_database(reef_tag_path, "ro")) as source:
         sightings = _read_sightings(source, selected_date)
         species = list({item.species.id: item.species for item in sightings}.values())
         locations = {item.location.id: item.location for item in sightings}
+
     with closing(_open_database(nature_recorder_path, "rw")) as destination:
         with destination:
             # Lock before reading mappings to prevent concurrent duplicate inserts.
             destination.execute("BEGIN IMMEDIATE")
             targets = [
                 _Species(row[0], row[1] or "", row[2] or "")
-                for row in destination.execute("SELECT Id, Name, Scientific_Name FROM Species")
+                for row in destination.execute(
+                    "SELECT Id, Name, Scientific_Name FROM Species"
+                )
             ]
             mappings = [_match_species(row, targets) for row in species]
             # Source uniqueness is case-sensitive; reject case-only conflicting catalogue entries.
@@ -231,6 +257,7 @@ def transfer(
             for row in species:
                 if _match_species(row, unique_species) is None:
                     unique_species.append(row)
+
             stamp = f"{date.today().isoformat()} 00:00:00"
             created_species = created_sightings = skipped = 0
             species_ids: dict[int, int] = {}
@@ -238,21 +265,33 @@ def transfer(
                 if species_id is None:
                     # Recheck against inserted rows for case-only aliases in the source catalogue.
                     species_id = _match_species(row, targets)
+
                 if species_id is None:
                     if not row.category_name:
                         raise ValueError(
                             f"Select a category for {row.common_name!r} before transferring "
                             "a new species."
                         )
-                    category_id = _ensure_category(destination, row.category_name, stamp)
+
+                    category_id = _ensure_category(
+                        destination, row.category_name, stamp
+                    )
                     cursor = destination.execute(
                         """INSERT INTO Species
                            (CategoryId, Name, Scientific_Name, Created_By, Updated_By,
                             Date_Created, Date_Updated) VALUES (?, ?, ?, 1, 1, ?, ?)""",
-                        (category_id, row.common_name, row.scientific_name, stamp, stamp),
+                        (
+                            category_id,
+                            row.common_name,
+                            row.scientific_name,
+                            stamp,
+                            stamp,
+                        ),
                     )
                     species_id = cursor.lastrowid
-                    targets.append(_Species(species_id, row.common_name, row.scientific_name))
+                    targets.append(
+                        _Species(species_id, row.common_name, row.scientific_name)
+                    )
                     created_species += 1
                     species_messages.append(
                         f"Created species: {row.common_name} ({row.scientific_name}); "
@@ -263,14 +302,17 @@ def transfer(
                         f"Skipped species: {row.common_name} ({row.scientific_name}); "
                         f"already exists as ID {species_id}."
                     )
+
                 species_ids[row.id] = species_id
+
             location_ids = {
                 key: _ensure_location(destination, location, stamp)
                 for key, location in locations.items()
             }
             # Several source folders or case-only aliases may resolve to the same sighting.
             sighting_keys = {
-                (location_ids[item.location.id], species_ids[item.species.id]) for item in sightings
+                (location_ids[item.location.id], species_ids[item.species.id])
+                for item in sightings
             }
             for location_id, species_id in sorted(sighting_keys):
                 exists = destination.execute(
@@ -281,17 +323,25 @@ def transfer(
                 if exists:
                     skipped += 1
                     continue
+
                 destination.execute(
                     """INSERT INTO Sightings
                        (LocationId, SpeciesId, Date, Number, WithYoung, Gender, Notes,
                         Created_By, Updated_By, Date_Created, Date_Updated)
                        VALUES (?, ?, ?, NULL, 0, 0, NULL, 1, 1, ?, ?)""",
-                    (location_id, species_id, f"{selected_date} 00:00:00", stamp, stamp),
+                    (
+                        location_id,
+                        species_id,
+                        f"{selected_date} 00:00:00",
+                        stamp,
+                        stamp,
+                    ),
                 )
                 created_sightings += 1
     # Report committed changes only, so a rollback cannot leave misleading success messages.
     for message in species_messages:
         logger.info(message)
+
     return TransferResult(created_species, created_sightings, skipped)
 
 
@@ -315,16 +365,24 @@ def main(argv: list[str] | None = None) -> int:
         default=os.environ.get("NATURE_RECORDER_DB"),
         help="Existing Nature Recorder database (default: NATURE_RECORDER_DB).",
     )
-    parser.add_argument("-d", "--date", required=True, help="Recording date (YYYY-MM-DD).")
+    parser.add_argument(
+        "-d", "--date", required=True, help="Recording date (YYYY-MM-DD)."
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     if not args.reeftag_db or not args.nature_recorder_db:
-        parser.error("Supply both database paths using options or environment variables.")
+        parser.error(
+            "Supply both database paths using options or environment variables."
+        )
+
     try:
-        result = transfer(Path(args.reeftag_db), Path(args.nature_recorder_db), args.date)
+        result = transfer(
+            Path(args.reeftag_db), Path(args.nature_recorder_db), args.date
+        )
     except (ValueError, OSError, sqlite3.Error) as error:
         print(f"Transfer failed: {error}", file=sys.stderr)
         return 1
+
     print(
         f"Created {result.species_created} species and {result.sightings_created} sightings; "
         f"skipped {result.sightings_skipped} existing sightings."

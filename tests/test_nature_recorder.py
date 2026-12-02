@@ -13,7 +13,9 @@ from reef_tag.nature_recorder import TransferResult, main, parse_date, transfer
 DAY = "2026-10-13"
 
 
-def test_species_logging(databases: tuple[Path, Path], caplog: pytest.LogCaptureFixture) -> None:
+def test_species_logging(
+    databases: tuple[Path, Path], caplog: pytest.LogCaptureFixture
+) -> None:
     """Report committed species creations and skips with their names and IDs."""
     source, target = databases
     caplog.set_level(logging.INFO, logger="reef_tag.nature_recorder")
@@ -69,17 +71,26 @@ def test_transfer_and_repeat(databases: tuple[Path, Path]) -> None:
     assert transfer(source, target, DAY) == TransferResult(2, 2, 0)
     stamp = f"{date.today()} 00:00:00"
     with sqlite3.connect(target) as connection:
-        rows = connection.execute("SELECT * FROM Sightings ORDER BY SpeciesId").fetchall()
+        rows = connection.execute(
+            "SELECT * FROM Sightings ORDER BY SpeciesId"
+        ).fetchall()
         assert rows == [
             (1, 1, 1, f"{DAY} 00:00:00", None, 0, 0, None, 1, 1, stamp, stamp),
             (2, 1, 2, f"{DAY} 00:00:00", None, 0, 0, None, 1, 1, stamp, stamp),
         ]
-        assert connection.execute("SELECT CategoryId FROM Species").fetchall() == [(1,), (1,)]
-        assert connection.execute("SELECT Created_By, Updated_By FROM Species").fetchall() == [
+        assert connection.execute("SELECT CategoryId FROM Species").fetchall() == [
+            (1,),
+            (1,),
+        ]
+        assert connection.execute(
+            "SELECT Created_By, Updated_By FROM Species"
+        ).fetchall() == [
             (1, 1),
             (1, 1),
         ]
-        connection.execute("UPDATE Sightings SET Date = substr(Date, 1, 10) || ' 15:30:00'")
+        connection.execute(
+            "UPDATE Sightings SET Date = substr(Date, 1, 10) || ' 15:30:00'"
+        )
     assert transfer(source, target, DAY) == TransferResult(0, 0, 2)
     assert source.read_bytes() == before
 
@@ -131,7 +142,9 @@ def test_write_failure_rolls_back(databases: tuple[Path, Path]) -> None:
         assert connection.execute("SELECT COUNT(*) FROM Sightings").fetchone()[0] == 0
 
 
-@pytest.mark.parametrize("value", ["20261013", "2026-1-13", "2026-02-30", "2026-10-13T12:00:00"])
+@pytest.mark.parametrize(
+    "value", ["20261013", "2026-1-13", "2026-02-30", "2026-10-13T12:00:00"]
+)
 def test_strict_dates(value: str) -> None:
     """Reject noncanonical and impossible calendar dates."""
     with pytest.raises(ValueError):
@@ -220,7 +233,9 @@ def test_uncategorized_transfer_rolls_back(databases: tuple[Path, Path]) -> None
         assert connection.execute("SELECT COUNT(*) FROM Sightings").fetchone()[0] == 0
 
 
-def test_transfer_uses_folder_dates(databases: tuple[Path, Path], tmp_path: Path) -> None:
+def test_transfer_uses_folder_dates(
+    databases: tuple[Path, Path], tmp_path: Path
+) -> None:
     """Select observations by their folder recording date and assigned location."""
     from reef_tag.repositories import Repository
 
@@ -232,14 +247,22 @@ def test_transfer_uses_folder_dates(databases: tuple[Path, Path], tmp_path: Path
     category_id = repository.categories()[0].id
     folder = tmp_path / "photos"
     repository.create(
-        folder / "a.png", date(2026, 10, 13), 1, 2, "A", "Alpha", category_id=category_id
+        folder / "a.png",
+        date(2026, 10, 13),
+        1,
+        2,
+        "A",
+        "Alpha",
+        category_id=category_id,
     )
     repository.create(
         folder / "b.png", date(2026, 10, 14), 1, 2, "B", "Beta", category_id=category_id
     )
     repository.save_location("Reef", "Atoll", "Maldives")
     snapshot = repository.folders()[0]
-    repository.save_folder(snapshot, folder, date(2026, 10, 15), repository.locations()[0].id)
+    repository.save_folder(
+        snapshot, folder, date(2026, 10, 15), repository.locations()[0].id
+    )
     connection.close()
     before = source.read_bytes()
     assert transfer(source, target, DAY) == TransferResult(0, 0, 0)
@@ -274,7 +297,9 @@ def test_multiple_folder_locations(
             "JOIN Species s ON s.Id=si.SpeciesId ORDER BY l.Name, s.Name"
         ).fetchall() == [("Lagoon", "Fish A"), ("Reef", "Fish A"), ("Reef", "Fish B")]
         assert (
-            connection.execute("SELECT 1 FROM Locations WHERE Name='Unused location'").fetchone()
+            connection.execute(
+                "SELECT 1 FROM Locations WHERE Name='Unused location'"
+            ).fetchone()
             is None
         )
     assert transfer(source, target, DAY) == TransferResult(0, 0, 3)
@@ -282,7 +307,8 @@ def test_multiple_folder_locations(
 
 
 @pytest.mark.parametrize(
-    "coordinates", [(3.88549, 72.72746), (-90, -180), (0, 0), (None, None), (None, 10), (10, None)]
+    "coordinates",
+    [(3.88549, 72.72746), (-90, -180), (0, 0), (None, None), (None, 10), (10, None)],
 )
 def test_new_location_mapping(
     databases: tuple[Path, Path], coordinates: tuple[float | None, float | None]
@@ -312,7 +338,9 @@ def test_new_location_mapping(
         assert connection.execute("SELECT COUNT(*) FROM Locations").fetchone()[0] == 3
 
 
-@pytest.mark.parametrize("source_name,target_name", [("reef", "Reef"), ("Straße", "STRASSE")])
+@pytest.mark.parametrize(
+    "source_name,target_name", [("reef", "Reef"), ("Straße", "STRASSE")]
+)
 def test_existing_location_is_unchanged(
     databases: tuple[Path, Path],
     source_name: str,
@@ -321,7 +349,9 @@ def test_existing_location_is_unchanged(
     """Reuse case-insensitive names without overwriting any stored location fields."""
     source, target = databases
     with sqlite3.connect(source) as connection:
-        connection.execute("UPDATE LOCATION SET Name=?, Latitude=42, Longitude=72", (source_name,))
+        connection.execute(
+            "UPDATE LOCATION SET Name=?, Latitude=42, Longitude=72", (source_name,)
+        )
     with sqlite3.connect(target) as connection:
         connection.execute(
             "UPDATE Locations SET Name=?, County='Existing county', Country='Existing country', "
@@ -331,8 +361,13 @@ def test_existing_location_is_unchanged(
         before = connection.execute("SELECT * FROM Locations ORDER BY Id").fetchall()
     assert transfer(source, target, DAY) == TransferResult(2, 2, 0)
     with sqlite3.connect(target) as connection:
-        assert connection.execute("SELECT * FROM Locations ORDER BY Id").fetchall() == before
-        assert connection.execute("SELECT DISTINCT LocationId FROM Sightings").fetchall() == [(1,)]
+        assert (
+            connection.execute("SELECT * FROM Locations ORDER BY Id").fetchall()
+            == before
+        )
+        assert connection.execute(
+            "SELECT DISTINCT LocationId FROM Sightings"
+        ).fetchall() == [(1,)]
 
 
 @pytest.mark.parametrize("all_unlocated", [False, True])
@@ -355,10 +390,17 @@ def test_folders_without_location_are_excluded(
     count = 0 if all_unlocated else 1
     assert transfer(source, target, DAY) == TransferResult(count, count, 0)
     with sqlite3.connect(target) as connection:
-        assert connection.execute("SELECT * FROM Locations").fetchall() == before_locations
-        assert connection.execute("SELECT * FROM Categories").fetchall() == before_categories
+        assert (
+            connection.execute("SELECT * FROM Locations").fetchall() == before_locations
+        )
+        assert (
+            connection.execute("SELECT * FROM Categories").fetchall()
+            == before_categories
+        )
         assert connection.execute("SELECT COUNT(*) FROM Species").fetchone()[0] == count
-        assert connection.execute("SELECT COUNT(*) FROM Sightings").fetchone()[0] == count
+        assert (
+            connection.execute("SELECT COUNT(*) FROM Sightings").fetchone()[0] == count
+        )
 
 
 @pytest.mark.parametrize("failure", ["ambiguous", "location-write", "sighting-write"])
@@ -379,7 +421,9 @@ def test_location_failures_roll_back_entire_transfer(
         """)
     with sqlite3.connect(target) as connection:
         if failure == "ambiguous":
-            connection.executescript("INSERT INTO Locations (Name) VALUES ('Lagoon'), ('LAGOON');")
+            connection.executescript(
+                "INSERT INTO Locations (Name) VALUES ('Lagoon'), ('LAGOON');"
+            )
         elif failure == "location-write":
             connection.executescript("""
                 CREATE TRIGGER reject_location BEFORE INSERT ON Locations WHEN NEW.Name='Lagoon'
@@ -392,7 +436,8 @@ def test_location_failures_roll_back_entire_transfer(
             """)
         tables = ("Locations", "Categories", "Species", "Sightings")
         before = {
-            table: connection.execute(f"SELECT * FROM {table}").fetchall() for table in tables
+            table: connection.execute(f"SELECT * FROM {table}").fetchall()
+            for table in tables
         }
     source_before = source.read_bytes()
     caplog.set_level(logging.INFO, logger="reef_tag.nature_recorder")
@@ -401,12 +446,16 @@ def test_location_failures_roll_back_entire_transfer(
         transfer(source, target, DAY)
     with sqlite3.connect(target) as connection:
         for table in tables:
-            assert connection.execute(f"SELECT * FROM {table}").fetchall() == before[table]
+            assert (
+                connection.execute(f"SELECT * FROM {table}").fetchall() == before[table]
+            )
     assert source.read_bytes() == source_before
     assert not caplog.messages
 
 
-def test_source_location_aliases_share_one_sighting(databases: tuple[Path, Path]) -> None:
+def test_source_location_aliases_share_one_sighting(
+    databases: tuple[Path, Path],
+) -> None:
     """Two source records with the same case-insensitive name create one target location."""
     source, target = databases
     with sqlite3.connect(source) as connection:

@@ -61,7 +61,10 @@ class FolderEditorDialog(QDialog):
                 f"{location.region}, {location.country}",
                 Qt.ItemDataRole.ToolTipRole,
             )
-        self.location.setCurrentIndex(max(0, self.location.findData(folder.location_id)))
+
+        self.location.setCurrentIndex(
+            max(0, self.location.findData(folder.location_id))
+        )
         form.addWidget(self.location, 1, 1, 1, 2, Qt.AlignmentFlag.AlignVCenter)
         value = folder.default_date
         self.default_date = QDateEdit(QDate(value.year, value.month, value.day))
@@ -72,10 +75,14 @@ class FolderEditorDialog(QDialog):
         fields = (self.path, self.browse, self.location, self.default_date)
         for field in fields:
             field.ensurePolished()
+
         row_height = max(field.sizeHint().height() for field in fields)
         for row, title in enumerate(("Path", "Location", "Default Date")):
-            form.addWidget(QLabel(title), row, 0, alignment=Qt.AlignmentFlag.AlignVCenter)
+            form.addWidget(
+                QLabel(title), row, 0, alignment=Qt.AlignmentFlag.AlignVCenter
+            )
             form.setRowMinimumHeight(row, row_height)
+
         layout.addLayout(form)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
@@ -91,6 +98,7 @@ class FolderEditorDialog(QDialog):
         )
         if not selection:
             return
+
         try:
             if self.folder.images:
                 replacement = validate_replacement(
@@ -105,7 +113,8 @@ class FolderEditorDialog(QDialog):
                         f"{replacement.total} expected images.\n\n"
                         f"Update the paths for all {replacement.total} images, including "
                         "those still missing?",
-                        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+                        QMessageBox.StandardButton.Yes
+                        | QMessageBox.StandardButton.Cancel,
                         QMessageBox.StandardButton.Cancel,
                     )
                     if answer != QMessageBox.StandardButton.Yes:
@@ -117,6 +126,7 @@ class FolderEditorDialog(QDialog):
         except (OSError, ValueError) as error:
             QMessageBox.warning(self, "Cannot update folder", str(error))
             return
+
         self.destination = destination
         self.path.setText(str(destination))
 
@@ -132,4 +142,5 @@ class FolderEditorDialog(QDialog):
         except (ValueError, sqlite3.Error) as error:
             QMessageBox.warning(self, "Cannot update folder", str(error))
             return
+
         super().accept()

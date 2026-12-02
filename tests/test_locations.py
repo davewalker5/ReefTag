@@ -23,7 +23,11 @@ def test_location_persistence(repository: Repository) -> None:
     """Create, edit, trim and clear optional coordinates without changing IDs."""
     repository.save_location(" Reef ", " Atoll ", " Maldives ", 3.88549, 72.72746)
     original = repository.locations()[0]
-    assert (original.name, original.region, original.country) == ("Reef", "Atoll", "Maldives")
+    assert (original.name, original.region, original.country) == (
+        "Reef",
+        "Atoll",
+        "Maldives",
+    )
     assert original.latitude == 3.88549
     assert original.longitude == 72.72746
     repository.save_location("Updated", "Region", "Country", None, 0, original.id)
@@ -59,7 +63,9 @@ def test_invalid_location_is_not_saved(repository: Repository, values: tuple) ->
     assert repository.locations() == [original]
 
 
-def test_location_dialogs(repository: Repository, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_location_dialogs(
+    repository: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Save valid edits, retain invalid input, and discard cancelled changes."""
     application = QApplication.instance() or QApplication([])
     warnings = []
@@ -85,14 +91,18 @@ def test_location_dialogs(repository: Repository, monkeypatch: pytest.MonkeyPatc
     maintenance = LocationsDialog(repository)
     assert maintenance.table.item(0, 0).text() == "Reef"
     assert maintenance.table.item(0, 4).text() == ""
-    monkeypatch.setattr(LocationEditorDialog, "exec", lambda self: self.accept() or self.result())
+    monkeypatch.setattr(
+        LocationEditorDialog, "exec", lambda self: self.accept() or self.result()
+    )
     maintenance.edit_location(0, 2)
     assert repository.locations() == [location]
     maintenance.close()
     application.processEvents()
 
 
-def test_location_upgrade_preserves_existing_data(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def test_location_upgrade_preserves_existing_data(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
     """Upgrade phase-zero data and retain saved locations after reopening."""
     migrations = db.MIGRATIONS_PATH
     legacy = tmp_path / "legacy"
@@ -103,12 +113,17 @@ def test_location_upgrade_preserves_existing_data(tmp_path: Path, monkeypatch: p
     monkeypatch.setattr(db, "MIGRATIONS_PATH", legacy)
     path = tmp_path / "upgrade.db"
     connection = db.connect(path)
-    connection.executescript("INSERT INTO FOLDER (Path, Date) VALUES ('reef', '2026-11-09');")
+    connection.executescript(
+        "INSERT INTO FOLDER (Path, Date) VALUES ('reef', '2026-11-09');"
+    )
     original = tuple(connection.execute("SELECT Id, Path, Date FROM FOLDER").fetchone())
     connection.close()
     monkeypatch.setattr(db, "MIGRATIONS_PATH", migrations)
     connection = db.connect(path)
-    assert tuple(connection.execute("SELECT Id, Path, Date FROM FOLDER").fetchone()) == original
+    assert (
+        tuple(connection.execute("SELECT Id, Path, Date FROM FOLDER").fetchone())
+        == original
+    )
     Repository(connection).save_location("Reef", "Region", "Country")
     connection.close()
     connection = db.connect(path)
@@ -116,13 +131,17 @@ def test_location_upgrade_preserves_existing_data(tmp_path: Path, monkeypatch: p
     connection.close()
 
 
-def test_location_menu_opens_maintenance(repository: Repository, monkeypatch: pytest.MonkeyPatch):
+def test_location_menu_opens_maintenance(
+    repository: Repository, monkeypatch: pytest.MonkeyPatch
+):
     """Route the always-available Tools action to location maintenance."""
     from reef_tag.ui.main_window import MainWindow
 
     application = QApplication.instance() or QApplication([])
     opened = []
-    monkeypatch.setattr(LocationsDialog, "exec", lambda self: opened.append(self.repository) or 0)
+    monkeypatch.setattr(
+        LocationsDialog, "exec", lambda self: opened.append(self.repository) or 0
+    )
     window = MainWindow(repository)
     assert window.manage_locations_action.isEnabled()
     window.manage_locations_action.trigger()

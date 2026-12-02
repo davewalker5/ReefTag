@@ -22,7 +22,9 @@ def accept_folder_default(monkeypatch: pytest.MonkeyPatch) -> None:
     """Supply a date for folder prompts without blocking unattended UI tests."""
     from reef_tag.ui.main_window import MainWindow
 
-    monkeypatch.setattr(MainWindow, "prompt_default_date", lambda self, folder, initial: initial)
+    monkeypatch.setattr(
+        MainWindow, "prompt_default_date", lambda self, folder, initial: initial
+    )
 
 
 @pytest.fixture(scope="session", autouse=True)

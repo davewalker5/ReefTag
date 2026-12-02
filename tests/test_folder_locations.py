@@ -61,7 +61,9 @@ def test_save_and_clear_folder_location(repository: Repository) -> None:
     assert repository.folders()[0].location_id == folder.location_id
 
 
-def test_atomic_relocation_and_invalid_location(repository: Repository, tmp_path: Path) -> None:
+def test_atomic_relocation_and_invalid_location(
+    repository: Repository, tmp_path: Path
+) -> None:
     """Retain metadata through moves and roll back every field for an invalid reference."""
     folder = repository.folders()[0]
     destination = tmp_path / "new"
@@ -79,7 +81,9 @@ def test_atomic_relocation_and_invalid_location(repository: Repository, tmp_path
     assert repository.folders() == (moved,)
 
 
-def test_merge_collision_rolls_back_metadata(repository: Repository, tmp_path: Path) -> None:
+def test_merge_collision_rolls_back_metadata(
+    repository: Repository, tmp_path: Path
+) -> None:
     """Colliding filenames preserve both folders and their original metadata."""
     source = repository.folders()[0]
     destination = tmp_path / "new"
@@ -90,7 +94,9 @@ def test_merge_collision_rolls_back_metadata(repository: Repository, tmp_path: P
     assert repository.folders() == before
 
 
-def test_merge_applies_explicit_editor_values(repository: Repository, tmp_path: Path) -> None:
+def test_merge_applies_explicit_editor_values(
+    repository: Repository, tmp_path: Path
+) -> None:
     """A successful merge saves the editor's chosen date and location with all images."""
     folder = repository.folders()[0]
     destination = tmp_path / "new"
@@ -104,7 +110,9 @@ def test_merge_applies_explicit_editor_values(repository: Repository, tmp_path: 
     assert merged.default_date == second
 
 
-def test_image_path_mapping_preserves_location(repository: Repository, tmp_path: Path) -> None:
+def test_image_path_mapping_preserves_location(
+    repository: Repository, tmp_path: Path
+) -> None:
     """The existing path-mapping API carries location to a newly created destination."""
     folder = repository.folders()[0]
     image_id, original = next(iter(folder.images.items()))
@@ -125,7 +133,9 @@ def test_cancel_discards_all_staged_fields(
     destination = tmp_path / "new"
     destination.mkdir()
     (destination / "fish.png").touch()
-    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *args: str(destination))
+    monkeypatch.setattr(
+        QFileDialog, "getExistingDirectory", lambda *args: str(destination)
+    )
     editor = FolderEditorDialog(repository, folder)
     assert editor.location.currentData() == folder.location_id
     editor.browse.click()
@@ -215,7 +225,10 @@ def test_folder_location_upgrade_and_rollback(
     connection.close()
     monkeypatch.setattr(db, "MIGRATIONS_PATH", migrations)
     connection = db.connect(path)
-    assert tuple(connection.execute("SELECT * FROM FOLDER").fetchone()) == (*original, None)
+    assert tuple(connection.execute("SELECT * FROM FOLDER").fetchone()) == (
+        *original,
+        None,
+    )
     with pytest.raises(sqlite3.IntegrityError):
         connection.execute("UPDATE FOLDER SET LocationId=999")
     connection.rollback()
@@ -231,7 +244,9 @@ def test_folder_location_upgrade_and_rollback(
         backend.connection.execute("PRAGMA foreign_keys=ON")
         with backend.lock():
             pending = backend.to_rollback(read_migrations(str(migrations)))
-            backend.rollback_migrations([m for m in pending if m.id >= "0007_folder_locations"])
+            backend.rollback_migrations(
+                [m for m in pending if m.id >= "0007_folder_locations"]
+            )
         assert (
             tuple(
                 backend.connection.execute(
@@ -241,7 +256,9 @@ def test_folder_location_upgrade_and_rollback(
             == original
         )
         assert (
-            backend.connection.execute("SELECT COUNT(*) FROM PENDING_IDENTIFICATION").fetchone()[0]
+            backend.connection.execute(
+                "SELECT COUNT(*) FROM PENDING_IDENTIFICATION"
+            ).fetchone()[0]
             == 1
         )
         assert backend.connection.execute("PRAGMA foreign_key_check").fetchall() == []
